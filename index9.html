@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1a3dd1">
+<title>Choco·AI | The Chocolate Vending Machine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&family=Rubik:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{--blue:#1a3dd1;--navy:#0b1235;--chrome:#d3dae8;--orange:#ff6a2b;--bulb:#ffd54a;--cream:#fff6e6;--lcd:#b7ff8a;--lcdbg:#0f2a14;
+--display:'Rubik Mono One',system-ui,sans-serif;--sans:'Rubik',system-ui,sans-serif;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--navy);color:var(--cream);font:500 16px/1.4 var(--sans);-webkit-tap-highlight-color:transparent}
+button{font-family:inherit}:focus-visible{outline:3px solid var(--bulb);outline-offset:2px}
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.catalog-open a-scene,body.catalog-open #rawCameraFeed{filter:brightness(.2) blur(12px);pointer-events:none;transition:filter .6s}
+
+/* ---------- Loader & AR layer ---------- */
+#blackCurtain{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:var(--blue);transition:opacity .8s;pointer-events:none}
+.mono{font:400 46px/1 var(--display);color:var(--bulb);animation:blink 1.2s steps(2) infinite}
+#loader{font:600 16px var(--sans);text-align:center}
+#loader span{display:block;margin-top:4px;opacity:.7}
+@keyframes blink{50%{opacity:.3}}
+#brandMark{position:fixed;top:max(18px,var(--st));left:50%;transform:translateX(-50%);z-index:500;padding:8px 16px;border-radius:10px;font:400 14px var(--display);color:var(--bulb);background:var(--blue);border:3px solid var(--chrome);pointer-events:none;transition:opacity .4s}
+#scanHint{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:400;width:min(66vw,270px);aspect-ratio:1;pointer-events:none;transition:opacity .4s;border:4px solid var(--bulb);border-radius:18px;box-shadow:0 0 0 4px #0006,inset 0 0 30px #ffd54a55;animation:blink 1.4s steps(2) infinite}
+#scanHintText{position:fixed;top:calc(50% + min(33vw,135px) + 22px);left:0;right:0;z-index:400;text-align:center;font:600 18px var(--sans);pointer-events:none;transition:opacity .4s;text-shadow:0 1px 8px #000}
+body.found #scanHint,body.found #scanHintText,body.found #brandMark{opacity:0}
+.pill{min-height:52px;padding:0 24px;border:3px solid var(--navy);border-radius:14px;background:var(--orange);color:#fff;font:700 15px var(--sans);cursor:pointer;box-shadow:0 5px 0 var(--navy);transition:transform .15s,box-shadow .15s}
+.pill:active{transform:translateY(5px);box-shadow:none}
+#openCatalogBtn{position:fixed;bottom:max(26px,var(--sb));left:20px;z-index:1000}
+body.catalog-open #openCatalogBtn{opacity:0;pointer-events:none}
+.video-panel{position:fixed;bottom:max(26px,var(--sb));right:20px;z-index:100;opacity:0;transform:translateY(14px);transition:.5s;pointer-events:none}
+body.found .video-panel{opacity:1;transform:none;pointer-events:auto}body.catalog-open .video-panel{opacity:0;pointer-events:none}
+
+/* ---------- The vending machine ---------- */
+#catalogStage{position:fixed;inset:0;z-index:2000;pointer-events:none;overflow:hidden}
+#catalogSheet{position:absolute;inset:0;background:radial-gradient(circle at 50% 0,#243a9e,var(--navy) 70%);visibility:hidden;transform:translateY(-100%);transition:transform .75s cubic-bezier(.3,1.3,.5,1),visibility .75s}
+#catalogSheet.open{transform:none;visibility:visible;pointer-events:auto}
+#machine{height:100%;max-width:680px;margin:0 auto;display:flex;flex-direction:column;background:var(--blue);border-left:6px solid var(--chrome);border-right:6px solid var(--chrome);box-shadow:0 0 80px #000a}
+.mq{flex:none;position:relative;padding:calc(18px + var(--st)) 12px 14px;text-align:center;font:400 clamp(20px,6vw,30px)/1 var(--display);color:var(--bulb);text-shadow:0 0 14px #ffd54a99;letter-spacing:.04em;background:var(--navy);border-bottom:6px solid var(--chrome)}
+.mq:before,.mq:after{content:"";position:absolute;left:0;right:0;height:10px;background:radial-gradient(circle,var(--bulb) 3px,transparent 4px) 0 0/18px 10px repeat-x;animation:bulbs 1s steps(2) infinite}
+.mq:before{top:calc(4px + var(--st))}.mq:after{bottom:2px;animation-delay:.5s}
+@keyframes bulbs{50%{opacity:.25}}
+.tools{flex:none;display:flex;gap:8px;padding:10px 12px;background:var(--blue)}
+.tools input{flex:1;min-width:0;min-height:46px;padding:0 14px;border-radius:10px;border:3px solid var(--navy);background:var(--cream);color:var(--navy);font:600 15px var(--sans);outline:0}
+.tools input:focus{border-color:var(--bulb)}
+.tb{flex:none;min-height:46px;padding:0 14px;border-radius:10px;border:3px solid var(--navy);background:var(--chrome);color:var(--navy);font:700 14px var(--sans);cursor:pointer;box-shadow:0 3px 0 var(--navy)}
+.tb:active{transform:translateY(3px);box-shadow:none}
+#boxBtn{display:none;background:var(--bulb)}#boxBtn.show{display:block}
+#glass{position:relative;flex:1;min-height:0;margin:0 12px;border:6px solid var(--chrome);border-radius:12px;background:#070b22;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:10px 0 4px}
+#glass::-webkit-scrollbar{display:none}
+.shelf{margin-bottom:6px}
+.plate{margin:0 10px 8px;display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:6px;background:var(--chrome);color:var(--navy);font:700 13px var(--sans)}
+.plate b{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;background:var(--navy);color:var(--lcd);font:400 12px var(--display)}
+.slots{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;padding:0 10px 14px;border-bottom:8px solid var(--chrome);box-shadow:0 8px 0 #0006}
+.slots::-webkit-scrollbar{display:none}
+.slot{position:relative;flex:none;width:104px;padding:0;border:0;background:none;color:inherit;text-align:center;cursor:pointer;scroll-snap-align:start}
+.slot .ph{display:block;width:104px;height:104px;border-radius:10px;background:var(--blush,#3a4aa8) center/cover;border:3px solid #ffffff33;overflow:hidden;transition:transform .2s,box-shadow .2s}
+.slot img{width:100%;height:100%;object-fit:cover;display:block}
+.slot .cd{display:inline-block;margin-top:7px;padding:1px 8px;border-radius:5px;background:var(--lcdbg);color:var(--lcd);font:400 12px var(--display)}
+.slot.sel .ph{border-color:var(--bulb);box-shadow:0 0 0 3px var(--orange),0 0 22px #ffd54a99;transform:translateY(-4px)}
+.slot.sel .cd{background:var(--bulb);color:var(--navy)}
+.slot.gone .ph{visibility:hidden}
+#glass:after{content:"";position:sticky;display:block;bottom:0;height:0}
+.shine{position:absolute;pointer-events:none}
+.msg{padding:50px 20px;text-align:center;font:400 20px/1.3 var(--display);color:var(--bulb)}
+.msg small{display:block;margin-top:10px;font:500 15px var(--sans);color:var(--cream)}
+.ctl{flex:none;display:flex;gap:10px;align-items:stretch;padding:12px 12px calc(14px + var(--sb))}
+.lcd{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:8px 12px;border-radius:10px;border:3px solid var(--navy);background:var(--lcdbg);color:var(--lcd);box-shadow:inset 0 0 14px #000}
+#lcdCode{font:400 20px var(--display);letter-spacing:.06em}
+#lcdName{font:600 14px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
+#drop{flex:none;width:96px;border-radius:12px;border:3px solid var(--navy);background:var(--orange);color:#fff;font:400 15px var(--display);cursor:pointer;box-shadow:0 5px 0 var(--navy)}
+#drop:active{transform:translateY(5px);box-shadow:none}
+#drop:disabled{background:#6f7ab3;color:#c9d0f0;cursor:not-allowed;box-shadow:0 5px 0 var(--navy)}
+#tray{flex:none;width:92px;border-radius:10px 10px 14px 14px;border:3px solid var(--navy);background:linear-gradient(#05071a,#171e45);display:grid;place-items:center;font:700 11px var(--sans);letter-spacing:.14em;color:#8a95d6;position:relative;overflow:hidden}
+#tray:before{content:"";position:absolute;left:8px;right:8px;top:6px;height:5px;border-radius:3px;background:#2a3370}
+
+/* dispensed card */
+#card{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,7,26,.82);opacity:0;pointer-events:none;transition:opacity .3s}
+#card.show{opacity:1;pointer-events:auto}
+.cc{position:relative;width:100%;max-width:420px;max-height:94dvh;overflow-y:auto;padding:22px 20px 20px;text-align:center;border-radius:20px;background:var(--cream);color:var(--navy);border:6px solid var(--chrome);box-shadow:0 0 0 4px var(--navy),0 30px 60px #000a;transform:translateY(40px) scale(.9);transition:transform .45s cubic-bezier(.3,1.5,.5,1)}
+#card.show .cc{transform:none}
+.cc .code{display:inline-block;padding:2px 10px;border-radius:6px;background:var(--lcdbg);color:var(--lcd);font:400 14px var(--display)}
+.cc img{display:block;width:min(64vw,250px);aspect-ratio:1;margin:14px auto 0;object-fit:cover;border-radius:16px;border:4px solid var(--navy);background:#e6dcc6}
+.cc .cat{margin:14px 0 0;font:600 14px var(--sans);color:var(--blue)}
+.cc h2{margin:2px 0 0;font:400 clamp(20px,5.5vw,26px)/1.15 var(--display);text-transform:capitalize}
+.cc p{margin:10px auto 0;max-width:320px;font:500 15px/1.5 var(--sans)}
+.cb{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.cb .bt{display:grid;place-items:center;min-height:50px;border-radius:12px;border:3px solid var(--navy);background:var(--chrome);color:var(--navy);font:700 15px var(--sans);cursor:pointer;text-decoration:none;box-shadow:0 4px 0 var(--navy)}
+.cb .bt:active{transform:translateY(4px);box-shadow:none}
+.cb .bt.o{background:var(--orange);color:#fff}
+.cb .bt.y.on{background:var(--bulb)}
+.xx{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:0;background:var(--navy);color:var(--cream);font-size:16px;cursor:pointer}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+@media(max-height:620px){.slot,.slot .ph{width:84px}.slot .ph{height:84px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+<div id="blackCurtain"><div class="mono">CHOCO·AI</div><div id="loader">Preparing your experience<span>Camera &amp; AR</span></div></div>
+<div id="brandMark">CHOCO·AI</div>
+<div id="scanHint"></div><div id="scanHintText">Show your drive card</div>
+<button class="pill" id="openCatalogBtn">Open the machine</button>
+<div class="video-panel"><button class="pill" id="toggleButton">▶ Play Video</button></div>
+
+<div id="catalogStage"><div id="catalogSheet"><div id="machine">
+  <div class="mq">CHOCO·AI</div>
+  <div class="tools">
+    <input type="search" id="searchInput" placeholder="Search chocolates" autocomplete="off" aria-label="Search chocolates">
+    <button class="tb" id="boxBtn">Send box</button>
+    <button class="tb" id="closeCatalogBtn" aria-label="Close catalog">Close</button>
+  </div>
+  <div id="glass"></div>
+  <div class="ctl">
+    <div class="lcd"><div id="lcdCode">--</div><div id="lcdName">Pick a chocolate</div></div>
+    <button id="drop" disabled>DROP IT</button>
+    <div id="tray" aria-hidden="true">TAKE</div>
+  </div>
+</div></div></div>
+
+<div id="card" aria-hidden="true">
+  <div class="cc" role="dialog" aria-modal="true" aria-labelledby="cName">
+    <button class="xx" id="cardClose" aria-label="Close">✕</button>
+    <span class="code" id="cCode"></span>
+    <img id="cImg" alt="">
+    <div class="cat" id="cCat"></div><h2 id="cName"></h2>
+    <p>Handcrafted in our kitchen. Order it now, or add it to a box with your other picks. Call us for gift packing and prices.</p>
+    <div class="cb"><button class="bt o" id="cOrder">Order on WhatsApp</button><button class="bt y" id="cAdd">Add to my box</button><a class="bt" id="cCall" href="tel:+917019743880">Call the store</a></div>
+  </div>
+</div>
+
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets><video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video></a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE"; // restrict this key to your website (HTTP referrers) in Google Cloud Console
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir":"1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH","classic-homemade":"1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet":"1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp","nuts-dry-fruit":"1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt","premium-luxury":"1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"};
+const CATEGORY_LABELS = {
+  "gift-souvenir":"Chocolate Gift & Souvenir Collection","classic-homemade":"Classic Homemade Chocolates","flavoured-gourmet":"Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit":"Nuts & Dry Fruit Chocolates","premium-luxury":"Premium & Luxury Chocolates"};
+const SHELF_LETTER = {"gift-souvenir":"A","classic-homemade":"B","flavoured-gourmet":"C","nuts-dry-fruit":"D","premium-luxury":"E"};
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({ id: f.id, name: cleanName(f.name), category: slug, categoryLabel: CATEGORY_LABELS[slug] || slug,
+        img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w500`, imgLarge: `https://drive.google.com/thumbnail?id=${f.id}&sz=w1000` }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  items.forEach(i => i.code = "");
+  CATALOG_ITEMS = items; LOADED = true; return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() { const f = document.querySelector("#rawCameraFeed"); if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; } if (f) f.srcObject = null; }
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed"); rawStarting = true;
+  try {
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch (e) { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); } finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), curtain = $("#blackCurtain"), sceneEl = $("a-scene");
+  const sheet = $("#catalogSheet"), glass = $("#glass"), card = $("#card"), dropBtn = $("#drop"), tray = $("#tray"), boxBtn = $("#boxBtn");
+  const search = $("#searchInput");
+  let isPlaying = false, transitioning = false, loadedId = null, term = "", sel = null, current = null, dropping = false;
+  const box = new Map();
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight; if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar > 1) { const rx = 1 / ar; videoPlane.setAttribute("material", `repeat: ${rx} 1; offset: ${(1 - rx) / 2} 0`); }
+    else videoPlane.setAttribute("material", `repeat: 1 ${ar}; offset: 0 ${(1 - ar) / 2}`);
+  });
+
+  /* ================= THE VENDING MACHINE ================= */
+  function assignCodes() { // codes stay fixed whatever the search says: letter = shelf, number = place on it
+    Object.keys(CATEGORY_LABELS).forEach(slug => CATALOG_ITEMS.filter(i => i.category === slug).forEach((it, k) => it.code = SHELF_LETTER[slug] + (k + 1)));
+  }
+  function build() {
+    let html = "";
+    const q = term.toLowerCase();
+    const items = CATALOG_ITEMS.filter(i => !q || i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q));
+    Object.keys(CATEGORY_LABELS).forEach(slug => {
+      const l = items.filter(i => i.category === slug); if (!l.length) return;
+      html += `<div class="shelf"><div class="plate"><b>${SHELF_LETTER[slug]}</b>${esc(CATEGORY_LABELS[slug])}</div><div class="slots">` +
+        l.map(it => `<button class="slot${sel && sel.id === it.id ? " sel" : ""}" data-id="${it.id}" aria-label="${esc(it.code + " " + it.name)}"><span class="ph"><img src="${it.img}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span><span class="cd">${it.code}</span></button>`).join("") + `</div></div>`;
+    });
+    if (!LOADED) html = `<div class="msg">Stocking the shelves…</div>`;
+    else if (!items.length) html = `<div class="msg">Sold out of “${esc(term)}”<small>Try a shorter name, or clear the search.</small></div>`;
+    glass.innerHTML = html;
+  }
+  function setSel(it) {
+    sel = it; glass.querySelectorAll(".slot").forEach(s => s.classList.toggle("sel", !!it && s.dataset.id === it.id));
+    $("#lcdCode").textContent = it ? it.code : "--"; $("#lcdName").textContent = it ? it.name : "Pick a chocolate"; dropBtn.disabled = !it;
+  }
+  glass.addEventListener("click", e => { const b = e.target.closest(".slot"); if (!b || dropping) return; const it = CATALOG_ITEMS.find(i => i.id === b.dataset.id); if (it) { setSel(it); if (navigator.vibrate) navigator.vibrate(8); } });
+  search.addEventListener("input", e => { term = e.target.value.trim(); if (sel) setSel(null); build(); });
+
+  function dispense() {
+    if (!sel || dropping) return; const it = sel, slot = glass.querySelector(`.slot[data-id="${it.id}"]`);
+    if (!slot || reduced || !slot.animate) return showCard(it);
+    dropping = true; dropBtn.disabled = true;
+    const ph = slot.querySelector(".ph"), r = ph.getBoundingClientRect(), t = tray.getBoundingClientRect();
+    const c = document.createElement("div");
+    c.style.cssText = `position:fixed;z-index:2500;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:10px;border:3px solid #fff3;background:url("${it.img}") center/cover;pointer-events:none`;
+    document.body.appendChild(c); slot.classList.add("gone");
+    const dx = t.left + t.width / 2 - (r.left + r.width / 2), dy = t.top + t.height / 2 - (r.top + r.height / 2), s = Math.min(1, (t.width - 16) / r.width);
+    const a = c.animate([
+      { transform: "none", offset: 0 },
+      { transform: `translate(${dx * .15}px,-8px) rotate(-6deg)`, offset: .18, easing: "cubic-bezier(.5,0,1,.7)" },
+      { transform: `translate(${dx}px,${dy}px) rotate(14deg) scale(${s})`, offset: .8 },
+      { transform: `translate(${dx}px,${dy - 14}px) rotate(8deg) scale(${s})`, offset: .9 },
+      { transform: `translate(${dx}px,${dy}px) rotate(10deg) scale(${s})`, offset: 1 }
+    ], { duration: 950, fill: "forwards" });
+    if (navigator.vibrate) navigator.vibrate([10, 40, 25]);
+    a.onfinish = () => setTimeout(() => { c.remove(); slot.classList.remove("gone"); dropping = false; showCard(it); }, 160);
+  }
+  dropBtn.addEventListener("click", dispense);
+
+  function showCard(it) {
+    current = it; $("#cCode").textContent = it.code; $("#cImg").src = it.imgLarge; $("#cImg").alt = it.name;
+    $("#cName").textContent = it.name; $("#cCat").textContent = it.categoryLabel; syncBox();
+    card.classList.add("show"); card.setAttribute("aria-hidden", "false");
+  }
+  function closeCard() { card.classList.remove("show"); card.setAttribute("aria-hidden", "true"); dropBtn.disabled = !sel; }
+  $("#cardClose").addEventListener("click", closeCard);
+  card.addEventListener("click", e => { if (e.target === card) closeCard(); });
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  $("#cOrder").addEventListener("click", () => { if (current) wa(`Hello, I would like to order "${current.name}" (${current.categoryLabel}).\nPhoto: https://drive.google.com/file/d/${current.id}/view`); });
+  $("#cAdd").addEventListener("click", () => { if (!current) return; box.has(current.id) ? box.delete(current.id) : box.set(current.id, current); syncBox(); });
+  $("#cCall").setAttribute("href", "tel:" + STORE_PHONE);
+  function syncBox() {
+    const n = box.size; boxBtn.classList.toggle("show", n > 0); boxBtn.textContent = `Send box (${n})`;
+    const on = current && box.has(current.id); $("#cAdd").classList.toggle("on", !!on); $("#cAdd").textContent = on ? "In my box ✓ (tap to remove)" : "Add to my box";
+  }
+  boxBtn.addEventListener("click", () => {
+    if (!box.size) return;
+    const lines = [...box.values()].map((it, i) => `${i + 1}. ${it.code} ${it.name} (${it.categoryLabel})\n   https://drive.google.com/file/d/${it.id}/view`);
+    wa(`Hello, I would like to order these chocolates from Choco·AI:\n\n${lines.join("\n")}\n\nPlease confirm availability and price.`);
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { if (card.classList.contains("show")) closeCard(); else if (sheet.classList.contains("open")) closeCatalog(); } });
+
+  build(); await fetchDriveCatalog(); assignCodes(); build();
+
+  /* ================= AR camera pause/resume ================= */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed(); if (arBusy || !arRunning) return;
+    const ar = getAr(); if (!ar || !ar.video) return; arBusy = true;
+    try { ar.stop(); document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); }); arRunning = false; }
+    catch (e) { console.warn("Could not stop AR camera:", e); } arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return; const ar = getAr(); if (!ar) return; arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); } arBusy = false; startRawCameraFeed();
+  }
+  function openCatalog() {
+    if (transitioning) return; transitioning = true;
+    if (!videoEl.paused) videoEl.pause(); isPlaying = false; toggleButton.textContent = "▶ Play Video";
+    document.body.classList.add("catalog-open"); sheet.classList.add("open"); glass.scrollTop = 0; pauseCamera(); if (navigator.vibrate) navigator.vibrate(12);
+    setTimeout(() => { transitioning = false; }, 800);
+  }
+  function closeCatalog() {
+    if (transitioning || !sheet.classList.contains("open")) return; transitioning = true; closeCard();
+    sheet.classList.remove("open"); document.body.classList.remove("catalog-open"); resumeCamera(); setTimeout(() => { transitioning = false; }, 800);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog); $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Curtain */
+  let curtainGone = false;
+  function dismissCurtain() { if (curtainGone) return; curtainGone = true; curtain.style.opacity = "0"; setTimeout(() => { curtain.style.display = "none"; clearInterval(uiKiller); }, 800); }
+  sceneEl.addEventListener("arReady", dismissCurtain);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissCurtain(); });
+  const watcher = setInterval(() => { const f = document.querySelector("video.mindar-camera, video[autoplay]"); if (f && f.readyState >= 2 && !f.paused) { dismissCurtain(); clearInterval(watcher); } }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissCurtain(); }, 6000);
+
+  /* Target found / lost */
+  const showPlane = on => { target.object3D.visible = on; target.setAttribute("visible", String(on)); if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); } };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    if (!loadedId) { const id = await getLatestVideoId(); if (id) { loadedId = id; videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`; videoEl.load(); } }
+    isPlaying = false; toggleButton.textContent = "▶ Play Video"; showPlane(true);
+  });
+  target.addEventListener("targetLost", () => { document.body.classList.remove("found"); closeCatalog(); if (!videoEl.paused) videoEl.pause(); showPlane(false); isPlaying = false; toggleButton.textContent = "▶ Play Video"; });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) { videoEl.muted = false; await videoEl.play(); toggleButton.textContent = "⏸ Pause Video"; isPlaying = true; showPlane(true); }
+      else { videoEl.pause(); toggleButton.textContent = "▶ Play Video"; isPlaying = false; }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
