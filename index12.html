@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0b2e">
+<title>Choco·AI | Choco Galaxy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{--space:#0b0b2e;--glow:#6ff7ff;--violet:#8b5cf6;--display:'Fredoka',system-ui,sans-serif;--sans:'Nunito',system-ui,sans-serif;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--space);color:#fff;font:600 16px/1.4 var(--sans);-webkit-tap-highlight-color:transparent}
+button{font-family:inherit}:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.catalog-open a-scene,body.catalog-open #rawCameraFeed{filter:brightness(.2) blur(12px);pointer-events:none;transition:filter .6s}
+
+/* ---------- Loader & AR layer ---------- */
+#blackCurtain{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:radial-gradient(circle at 50% 40%,#2a1a7a,var(--space) 70%);transition:opacity .8s;pointer-events:none}
+.mono{position:relative;width:92px;height:92px;border-radius:50%;background:radial-gradient(circle at 70% 75%,#0008,transparent 60%),radial-gradient(circle at 30% 28%,#fffa,transparent 40%),#ff9a4d;animation:bob 2.4s ease-in-out infinite}
+.mono:before{content:"";position:absolute;left:-34px;right:-34px;top:36px;height:20px;border:4px solid #fff9;border-radius:50%;transform:rotate(-18deg)}
+#loader{font:600 18px var(--display);text-align:center}
+#loader span{display:block;margin-top:4px;font:600 13px var(--sans);opacity:.65}
+@keyframes bob{50%{transform:translateY(-12px)}}
+#brandMark{position:fixed;top:max(18px,var(--st));left:50%;transform:translateX(-50%);z-index:500;padding:7px 20px;border-radius:999px;font:600 18px var(--display);color:#fff;background:#0b0b2e99;border:1px solid #6ff7ff66;box-shadow:0 0 18px #6ff7ff44;pointer-events:none;transition:opacity .4s}
+#scanHint{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:400;width:min(66vw,270px);aspect-ratio:1;pointer-events:none;transition:opacity .4s;border-radius:50%;border:3px solid #6ff7ff44}
+#scanHint:after{content:"";position:absolute;top:-10px;left:calc(50% - 10px);width:20px;height:20px;border-radius:50%;background:var(--glow);box-shadow:0 0 18px 4px var(--glow);transform-origin:10px calc(min(33vw,135px) + 10px);animation:orbit 3s linear infinite}
+@keyframes orbit{to{transform:rotate(360deg)}}
+#scanHintText{position:fixed;top:calc(50% + min(33vw,135px) + 24px);left:0;right:0;z-index:400;text-align:center;font:600 20px var(--display);pointer-events:none;transition:opacity .4s;text-shadow:0 2px 10px #000}
+body.found #scanHint,body.found #scanHintText,body.found #brandMark{opacity:0}
+.pill{min-height:52px;padding:0 26px;border:0;border-radius:999px;background:linear-gradient(135deg,var(--glow),var(--violet));color:#0b0b2e;font:600 17px var(--display);cursor:pointer;box-shadow:0 0 22px #6ff7ff66;transition:transform .2s}
+.pill:active{transform:scale(.94)}
+#openCatalogBtn{position:fixed;bottom:max(26px,var(--sb));left:20px;z-index:1000;animation:glowp 2.4s ease-in-out infinite}
+@keyframes glowp{50%{box-shadow:0 0 38px #8b5cf6aa}}
+body.catalog-open #openCatalogBtn{opacity:0;pointer-events:none}
+.video-panel{position:fixed;bottom:max(26px,var(--sb));right:20px;z-index:100;opacity:0;transform:translateY(14px);transition:.5s;pointer-events:none}
+body.found .video-panel{opacity:1;transform:none;pointer-events:auto}body.catalog-open .video-panel{opacity:0;pointer-events:none}
+
+/* ---------- The galaxy ---------- */
+#catalogStage{position:fixed;inset:0;z-index:2000;pointer-events:none;overflow:hidden}
+#catalogSheet{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 20% 10%,#3b1d8f55,transparent 55%),radial-gradient(ellipse at 85% 85%,#0e7a9a44,transparent 55%),var(--space);transform:scale(.3);opacity:0;border-radius:50%;visibility:hidden;transition:transform .8s cubic-bezier(.2,.9,.2,1),opacity .5s,border-radius .8s,visibility .8s}
+#catalogSheet.open{transform:none;opacity:1;border-radius:0;visibility:visible;pointer-events:auto}
+.st{position:absolute;left:0;top:0;width:2px;height:2px;border-radius:50%;pointer-events:none;animation:tw 4s ease-in-out infinite}
+#st2{width:3px;height:3px;animation-duration:2.6s;animation-delay:1s}
+@keyframes tw{50%{opacity:.3}}
+.shoot{position:absolute;top:8%;right:6%;width:120px;height:2px;background:linear-gradient(90deg,transparent,#fff);transform:rotate(-35deg);opacity:0;animation:shoot 7s ease-in infinite;animation-delay:2s;pointer-events:none}
+@keyframes shoot{0%{opacity:0;transform:translate(0,0) rotate(-35deg)}3%{opacity:1}12%{opacity:0;transform:translate(-420px,300px) rotate(-35deg)}100%{opacity:0}}
+.top{position:absolute;top:0;left:0;right:0;z-index:10;padding:calc(10px + var(--st)) 14px 8px;pointer-events:none}
+.top>*{pointer-events:auto}
+.row{display:flex;align-items:center;gap:8px;max-width:1100px;margin:0 auto}
+.logo{font:700 24px var(--display);letter-spacing:.01em}
+.sp{flex:1}
+.back{display:none;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid #fff4;background:#ffffff14;color:#fff;font:600 15px var(--display);cursor:pointer;backdrop-filter:blur(8px)}
+.back.show{display:block}
+.top input{flex:0 1 210px;min-width:0;min-height:42px;padding:0 16px;border-radius:999px;border:1px solid #fff4;background:#ffffff14;color:#fff;font:700 15px var(--sans);outline:0;backdrop-filter:blur(8px)}
+.top input:focus{border-color:var(--glow);box-shadow:0 0 14px #6ff7ff66}
+input::placeholder{color:#ffffff99}
+.tb{flex:none;min-height:42px;padding:0 15px;border-radius:999px;border:0;background:var(--glow);color:#0b0b2e;font:600 15px var(--display);cursor:pointer}
+.tb.x{width:42px;padding:0;background:#ffffff22;color:#fff;border:1px solid #fff4}
+#boxBtn{display:none}#boxBtn.show{display:block}
+@media(max-width:560px){.top input{flex:1 1 70px}.logo{font-size:20px}}
+
+#galaxy,#orbit{position:absolute;inset:0;transition:transform .6s cubic-bezier(.2,.9,.2,1),opacity .5s,visibility .6s}
+#galaxy{overflow-y:auto;padding:calc(76px + var(--st)) 16px calc(40px + var(--sb));scrollbar-width:none;text-align:center}
+#galaxy::-webkit-scrollbar{display:none}
+#galaxy.gone{transform:scale(1.7);opacity:0;visibility:hidden;pointer-events:none}
+.hello{margin:6px 0 10px;font:600 clamp(24px,6vw,36px)/1.15 var(--display)}
+.pls{max-width:900px;margin:0 auto;display:grid;grid-template-columns:repeat(2,1fr);gap:16px 8px;align-items:start}
+@media(min-width:700px){.pls{grid-template-columns:repeat(3,1fr)}}
+.pl{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0;border:0;background:none;color:#fff;cursor:pointer;animation:float var(--t) ease-in-out var(--d) infinite}
+@keyframes float{50%{transform:translateY(-16px) rotate(2deg)}}
+.ball{position:relative;display:block;width:clamp(108px,34vw,170px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 70% 75%,#0009,transparent 62%),radial-gradient(circle at 30% 26%,#fffb,transparent 38%),var(--c);box-shadow:0 0 40px -6px var(--c);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.ball:before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-linear-gradient(-18deg,#fff0 0 14px,#ffffff26 14px 22px);animation:bands 6s linear infinite;background-size:100% 44px}
+@keyframes bands{to{background-position:0 44px}}
+.ball:after{content:"";position:absolute;left:-26%;right:-26%;top:38%;height:24%;border:4px solid #ffffffaa;border-radius:50%;transform:rotate(-16deg);pointer-events:none}
+.pl:hover .ball,.pl:active .ball{transform:scale(1.1)}
+.pl b{font:600 22px var(--display)}
+.pl small{margin-top:-6px;font:700 13px var(--sans);opacity:.7}
+
+#orbit{display:flex;flex-direction:column}
+#orbit.gone{transform:scale(.5);opacity:0;visibility:hidden;pointer-events:none}
+#view3d{position:absolute;left:0;right:0;top:0;bottom:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#view3d:active{cursor:grabbing}
+#cam{position:absolute;left:50%;top:44%;width:0;height:0;perspective:900px}
+#ring{position:absolute;left:0;top:0;transform-style:preserve-3d;will-change:transform}
+#core{position:absolute;width:260px;height:260px;left:-130px;top:-130px;border-radius:50%;background:radial-gradient(circle at 70% 75%,#0009,transparent 62%),radial-gradient(circle at 30% 26%,#fff9,transparent 38%),var(--pc,#ff9a4d);box-shadow:0 0 90px 10px var(--pc,#ff9a4d);opacity:.9;animation:pulse 3.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(.93);box-shadow:0 0 130px 20px var(--pc,#ff9a4d)}}
+.moon{position:absolute;padding:0;border:3px solid #fff;border-radius:50%;background:#2a2060;overflow:hidden;cursor:pointer;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 0 22px var(--pc,#fff);transition:box-shadow .3s}
+.moon.front{box-shadow:0 0 0 5px var(--pc,#fff),0 0 40px 6px var(--pc,#fff)}
+.moon img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+#cap{position:absolute;left:0;right:0;bottom:max(22px,var(--sb));z-index:5;padding:0 18px;text-align:center;pointer-events:none}
+#capCat{font:700 14px var(--sans);color:var(--glow);min-height:1.4em}
+#capName{margin:2px auto 10px;max-width:92vw;font:700 clamp(28px,8vw,46px)/1.05 var(--display);text-transform:capitalize;min-height:1.05em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#capOpen{pointer-events:auto}
+#capHint{margin-top:10px;font:700 13px var(--sans);opacity:.6}
+.msg{position:absolute;left:0;right:0;top:40%;text-align:center;padding:0 24px;font:600 26px/1.2 var(--display)}
+.msg small{display:block;margin-top:8px;font:700 15px var(--sans);opacity:.7}
+
+/* detail card */
+#card{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,4,25,.8);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .35s}
+#card.show{opacity:1;pointer-events:auto}
+.cc{position:relative;width:100%;max-width:400px;max-height:94dvh;overflow-y:auto;padding:26px 20px 22px;text-align:center;border-radius:30px;background:linear-gradient(#1c1458,#120c3d);border:1px solid #6ff7ff55;box-shadow:0 0 60px #8b5cf655;transform:scale(.3) rotate(-12deg);transition:transform .6s cubic-bezier(.3,1.6,.5,1)}
+#card.show .cc{transform:none}
+.halo{position:relative;width:min(58vw,230px);aspect-ratio:1;margin:0 auto;border-radius:50%;padding:6px;background:conic-gradient(var(--pc),#fff,var(--pc));animation:spin 5s linear infinite;box-shadow:0 0 40px var(--pc)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.halo img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;background:#2a2060;animation:spin 5s linear infinite reverse}
+.cc .cat{margin:16px 0 0;font:700 14px var(--sans);color:var(--glow)}
+.cc h2{margin:2px 0 0;font:700 clamp(26px,7vw,34px)/1.1 var(--display);text-transform:capitalize}
+.cc p{margin:10px auto 0;max-width:310px;font:600 15px/1.5 var(--sans);opacity:.85}
+.cb{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.bt{display:grid;place-items:center;min-height:50px;border-radius:999px;border:1px solid #fff5;background:#ffffff14;color:#fff;font:600 16px var(--display);cursor:pointer;text-decoration:none}
+.bt.o{background:linear-gradient(135deg,var(--glow),var(--violet));border:0;color:#0b0b2e}
+.bt.on{background:#fff;color:#0b0b2e}
+.bt:active{transform:scale(.96)}
+.xx{position:absolute;top:10px;right:10px;width:42px;height:42px;border-radius:50%;border:0;background:#ffffff22;color:#fff;font-size:15px;cursor:pointer}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+<div id="blackCurtain"><div class="mono"></div><div id="loader">Preparing your experience<span>Camera &amp; AR</span></div></div>
+<div id="brandMark">Choco·AI</div>
+<div id="scanHint"></div><div id="scanHintText">Show your drive card</div>
+<button class="pill" id="openCatalogBtn">Enter the galaxy</button>
+<div class="video-panel"><button class="pill" id="toggleButton">▶ Play Video</button></div>
+
+<div id="catalogStage"><div id="catalogSheet">
+  <div class="st" id="st1"></div><div class="st" id="st2"></div><div class="shoot"></div>
+  <header class="top"><div class="row">
+    <button class="back" id="backBtn">← Planets</button>
+    <div class="logo">Choco·AI</div><div class="sp"></div>
+    <input type="search" id="searchInput" placeholder="Search" autocomplete="off" aria-label="Search chocolates">
+    <button class="tb" id="boxBtn">Send box</button>
+    <button class="tb x" id="closeCatalogBtn" aria-label="Close catalog">✕</button>
+  </div></header>
+  <div id="galaxy"></div>
+  <div id="orbit" class="gone">
+    <div id="view3d"><div id="cam"><div id="ring"><div id="core"></div></div></div></div>
+    <div id="cap"><div id="capCat"></div><div id="capName"></div><button class="pill" id="capOpen">See details</button><div id="capHint">Drag to spin the ring</div></div>
+  </div>
+</div></div>
+
+<div id="card" aria-hidden="true">
+  <div class="cc" role="dialog" aria-modal="true" aria-labelledby="cName">
+    <button class="xx" id="cardClose" aria-label="Close">✕</button>
+    <div class="halo"><img id="cImg" alt=""></div>
+    <div class="cat" id="cCat"></div><h2 id="cName"></h2>
+    <p>Handcrafted in our kitchen. Order it now, or add it to a box with your other picks. Call us for gift packing and prices.</p>
+    <div class="cb"><button class="bt o" id="cOrder">Order on WhatsApp</button><button class="bt" id="cAdd">Add to my box</button><a class="bt" id="cCall" href="tel:+917019743880">Call the store</a></div>
+  </div>
+</div>
+
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets><video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video></a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE"; // restrict this key to your website (HTTP referrers) in Google Cloud Console
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir":"1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH","classic-homemade":"1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet":"1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp","nuts-dry-fruit":"1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt","premium-luxury":"1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"};
+const CATEGORY_LABELS = {
+  "gift-souvenir":"Chocolate Gift & Souvenir Collection","classic-homemade":"Classic Homemade Chocolates","flavoured-gourmet":"Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit":"Nuts & Dry Fruit Chocolates","premium-luxury":"Premium & Luxury Chocolates"};
+const THEMES = {"gift-souvenir":{c:"#ff6fb1",tab:"Gifts"},"classic-homemade":{c:"#ff9a4d",tab:"Classic"},"flavoured-gourmet":{c:"#4be3a3",tab:"Flavoured"},
+  "nuts-dry-fruit":{c:"#ffd84d",tab:"Nuts"},"premium-luxury":{c:"#9b7bff",tab:"Premium"},"search":{c:"#6ff7ff",tab:"Results"}};
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({ id: f.id, name: cleanName(f.name), category: slug, categoryLabel: CATEGORY_LABELS[slug] || slug,
+        thumb: `https://drive.google.com/thumbnail?id=${f.id}&sz=w300`, img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w800` }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items; LOADED = true; return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() { const f = document.querySelector("#rawCameraFeed"); if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; } if (f) f.srcObject = null; }
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed"); rawStarting = true;
+  try {
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch (e) { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); } finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), curtain = $("#blackCurtain"), sceneEl = $("a-scene");
+  const sheet = $("#catalogSheet"), galaxy = $("#galaxy"), orbit = $("#orbit"), ringEl = $("#ring"), core = $("#core"), view3d = $("#view3d");
+  const card = $("#card"), boxBtn = $("#boxBtn"), backBtn = $("#backBtn"), search = $("#searchInput");
+  let isPlaying = false, transitioning = false, loadedId = null, term = "", view = "galaxy", current = null;
+  const box = new Map();
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight; if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar > 1) { const rx = 1 / ar; videoPlane.setAttribute("material", `repeat: ${rx} 1; offset: ${(1 - rx) / 2} 0`); }
+    else videoPlane.setAttribute("material", `repeat: 1 ${ar}; offset: 0 ${(1 - ar) / 2}`);
+  });
+
+  /* starfield */
+  const stars = (n, a) => { const r = Math.random; let s = []; for (let i = 0; i < n; i++) s.push(`${(r() * 100).toFixed(1)}vw ${(r() * 100).toFixed(1)}vh 0 0 rgba(255,255,255,${(a * (.4 + r() * .6)).toFixed(2)})`); return s.join(","); };
+  $("#st1").style.boxShadow = stars(80, .9); $("#st2").style.boxShadow = stars(30, 1);
+
+  /* ================= THE GALAXY ================= */
+  function buildGalaxy() {
+    let h = "";
+    Object.keys(CATEGORY_LABELS).forEach((slug, k) => {
+      const n = CATALOG_ITEMS.filter(i => i.category === slug).length; if (LOADED && !n) return; const t = THEMES[slug];
+      h += `<button class="pl" data-p="${slug}" style="--c:${t.c};--d:${(k * -.9).toFixed(1)}s;--t:${5 + k * .7}s" aria-label="${esc(CATEGORY_LABELS[slug])}"><span class="ball"></span><b>${t.tab}</b><small>${LOADED ? n + " chocolates" : "…"}</small></button>`;
+    });
+    galaxy.innerHTML = `<p class="hello">${LOADED ? (CATALOG_ITEMS.length ? "Pick a planet to explore" : "The galaxy is empty") : "Warming up the galaxy…"}</p><div class="pls">${h}</div>`;
+  }
+  galaxy.addEventListener("click", e => { const p = e.target.closest("[data-p]"); if (p) showOrbit(p.dataset.p); });
+
+  /* ================= THE ORBIT RING ================= */
+  let items = [], rot = 0, vel = 0, dragging = false, tween = null, cardOpen = false, raf = 0, lastT = 0, step = 360, R = 160, frontIdx = -1, moons = [];
+  function showOrbit(v) {
+    view = v; const q = term.toLowerCase();
+    items = v === "search" ? CATALOG_ITEMS.filter(i => i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q)) : CATALOG_ITEMS.filter(i => i.category === v);
+    const col = THEMES[v].c, n = items.length, cs = innerWidth < 600 ? 92 : 118;
+    step = 360 / Math.max(n, 1); R = Math.max(170, cs * 1.2 / (2 * Math.tan(Math.PI / Math.max(n, 3))));
+    sheet.style.setProperty("--pc", col); core.style.setProperty("--pc", col); card.style.setProperty("--pc", col);
+    ringEl.querySelectorAll(".moon").forEach(m => m.remove()); orbit.querySelector(".msg")?.remove();
+    moons = items.map((it, i) => { const b = document.createElement("button"); b.className = "moon"; b.dataset.i = i; b.setAttribute("aria-label", it.name);
+      b.style.cssText = `--pc:${col};width:${cs}px;height:${cs}px;left:${-cs / 2}px;top:${-cs / 2}px;transform:rotateY(${(i * step).toFixed(2)}deg) translateZ(${R.toFixed(1)}px)`;
+      b.innerHTML = `<img src="${it.thumb}" alt="" decoding="async" referrerpolicy="no-referrer">`; ringEl.appendChild(b); return b; });
+    if (!n) orbit.insertAdjacentHTML("beforeend", `<div class="msg">Nothing found<small>Try a shorter name.</small></div>`);
+    $("#capOpen").style.display = n ? "" : "none"; $("#capHint").style.display = n ? "" : "none";
+    frontIdx = -1; vel = 0; rot = reduced ? 0 : 220; tween = reduced ? null : { from: 220, to: 0, t0: performance.now(), dur: 1200 };
+    galaxy.classList.add("gone"); orbit.classList.remove("gone"); backBtn.classList.toggle("show", v !== "galaxy");
+    cancelAnimationFrame(raf); lastT = performance.now(); raf = requestAnimationFrame(loop); apply();
+  }
+  function backToGalaxy() {
+    view = "galaxy"; orbit.classList.add("gone"); galaxy.classList.remove("gone"); backBtn.classList.remove("show");
+    if (term) { term = ""; search.value = ""; }
+    setTimeout(() => { if (view === "galaxy") cancelAnimationFrame(raf); }, 650);
+  }
+  backBtn.addEventListener("click", backToGalaxy);
+  search.addEventListener("input", e => { term = e.target.value.trim(); if (term) showOrbit("search"); else if (view === "search") backToGalaxy(); });
+
+  function apply() {
+    ringEl.style.transform = `translateZ(${-R}px) rotateX(-9deg) rotateY(${rot.toFixed(2)}deg)`;
+    const n = items.length; if (!n) return;
+    for (let i = 0; i < n; i++) { const a = (((i * step + rot) % 360) + 540) % 360 - 180, c = Math.cos(a * Math.PI / 180); moons[i].style.opacity = (.2 + .8 * Math.pow((c + 1) / 2, 1.8)).toFixed(2); }
+    const fi = (((Math.round(-rot / step)) % n) + n) % n;
+    if (fi !== frontIdx) {
+      if (moons[frontIdx]) moons[frontIdx].classList.remove("front"); frontIdx = fi; moons[fi].classList.add("front");
+      $("#capName").textContent = items[fi].name; $("#capCat").textContent = items[fi].categoryLabel;
+    }
+  }
+  function loop(t) {
+    const dt = Math.min(50, t - lastT); lastT = t;
+    if (tween) { const p = Math.min(1, (t - tween.t0) / tween.dur); rot = tween.from + (tween.to - tween.from) * (1 - Math.pow(1 - p, 3)); if (p >= 1) { const d = tween.done; tween = null; if (d) d(); } }
+    else if (!dragging) { if (Math.abs(vel) > .03) { rot += vel; vel *= .94; } else if (!cardOpen && !reduced) rot += dt * .004; }
+    apply(); raf = requestAnimationFrame(loop);
+  }
+  function focusIdx(i) {
+    if (!items[i]) return; vel = 0;
+    const d = (((-i * step - rot) % 360) + 540) % 360 - 180;
+    if (Math.abs(d) < 2 || reduced) { showCard(items[i]); return; }
+    tween = { from: rot, to: rot + d, t0: performance.now(), dur: 400 + Math.abs(d) * 1.4, done: () => showCard(items[i]) };
+  }
+  let lx = 0, moved = 0;
+  view3d.addEventListener("pointerdown", e => { if (cardOpen) return; dragging = true; moved = 0; lx = e.clientX; vel = 0; tween = null; });
+  addEventListener("pointermove", e => { if (!dragging) return; const dx = e.clientX - lx; lx = e.clientX; moved += Math.abs(dx); rot += dx * .35; vel = dx * .35; });
+  addEventListener("pointerup", e => { if (!dragging) return; dragging = false; if (moved < 8) { vel = 0; const m = e.target.closest && e.target.closest(".moon"); if (m) focusIdx(+m.dataset.i); } });
+  addEventListener("pointercancel", () => { dragging = false; });
+  ringEl.addEventListener("click", e => { if (e.detail === 0) { const m = e.target.closest(".moon"); if (m) focusIdx(+m.dataset.i); } });
+  $("#capOpen").addEventListener("click", () => focusIdx(Math.max(0, frontIdx)));
+
+  /* ================= Detail card & box ================= */
+  function showCard(it) {
+    current = it; cardOpen = true; $("#cImg").src = it.img; $("#cImg").alt = it.name; $("#cName").textContent = it.name; $("#cCat").textContent = it.categoryLabel; syncBox();
+    card.classList.add("show"); card.setAttribute("aria-hidden", "false");
+  }
+  function closeCard() { cardOpen = false; card.classList.remove("show"); card.setAttribute("aria-hidden", "true"); }
+  $("#cardClose").addEventListener("click", closeCard);
+  card.addEventListener("click", e => { if (e.target === card) closeCard(); });
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  $("#cOrder").addEventListener("click", () => { if (current) wa(`Hello, I would like to order "${current.name}" (${current.categoryLabel}).\nPhoto: https://drive.google.com/file/d/${current.id}/view`); });
+  $("#cAdd").addEventListener("click", () => { if (!current) return; box.has(current.id) ? box.delete(current.id) : box.set(current.id, current); syncBox(); });
+  $("#cCall").setAttribute("href", "tel:" + STORE_PHONE);
+  function syncBox() {
+    const n = box.size; boxBtn.classList.toggle("show", n > 0); boxBtn.textContent = `Send box (${n})`;
+    const on = current && box.has(current.id); $("#cAdd").classList.toggle("on", !!on); $("#cAdd").textContent = on ? "In my box ✓ (tap to remove)" : "Add to my box";
+  }
+  boxBtn.addEventListener("click", () => {
+    if (!box.size) return;
+    const lines = [...box.values()].map((it, i) => `${i + 1}. ${it.name} (${it.categoryLabel})\n   https://drive.google.com/file/d/${it.id}/view`);
+    wa(`Hello, I would like to order these chocolates from Choco·AI:\n\n${lines.join("\n")}\n\nPlease confirm availability and price.`);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") { if (cardOpen) closeCard(); else if (view !== "galaxy") backToGalaxy(); else if (sheet.classList.contains("open")) closeCatalog(); }
+    else if (view !== "galaxy" && !cardOpen && document.activeElement !== search) { if (e.key === "ArrowLeft") { vel = 0; tween = { from: rot, to: rot - step, t0: performance.now(), dur: 350 }; } else if (e.key === "ArrowRight") { vel = 0; tween = { from: rot, to: rot + step, t0: performance.now(), dur: 350 }; } }
+  });
+
+  buildGalaxy(); await fetchDriveCatalog(); buildGalaxy();
+
+  /* ================= AR camera pause/resume ================= */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed(); if (arBusy || !arRunning) return;
+    const ar = getAr(); if (!ar || !ar.video) return; arBusy = true;
+    try { ar.stop(); document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); }); arRunning = false; }
+    catch (e) { console.warn("Could not stop AR camera:", e); } arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return; const ar = getAr(); if (!ar) return; arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); } arBusy = false; startRawCameraFeed();
+  }
+  function openCatalog() {
+    if (transitioning) return; transitioning = true;
+    if (!videoEl.paused) videoEl.pause(); isPlaying = false; toggleButton.textContent = "▶ Play Video";
+    document.body.classList.add("catalog-open"); sheet.classList.add("open"); galaxy.scrollTop = 0; pauseCamera(); if (navigator.vibrate) navigator.vibrate(12);
+    setTimeout(() => { transitioning = false; }, 850);
+  }
+  function closeCatalog() {
+    if (transitioning || !sheet.classList.contains("open")) return; transitioning = true; closeCard(); if (view !== "galaxy") backToGalaxy();
+    sheet.classList.remove("open"); document.body.classList.remove("catalog-open"); resumeCamera(); setTimeout(() => { transitioning = false; }, 850);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog); $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Curtain */
+  let curtainGone = false;
+  function dismissCurtain() { if (curtainGone) return; curtainGone = true; curtain.style.opacity = "0"; setTimeout(() => { curtain.style.display = "none"; clearInterval(uiKiller); }, 800); }
+  sceneEl.addEventListener("arReady", dismissCurtain);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissCurtain(); });
+  const watcher = setInterval(() => { const f = document.querySelector("video.mindar-camera, video[autoplay]"); if (f && f.readyState >= 2 && !f.paused) { dismissCurtain(); clearInterval(watcher); } }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissCurtain(); }, 6000);
+
+  /* Target found / lost */
+  const showPlane = on => { target.object3D.visible = on; target.setAttribute("visible", String(on)); if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); } };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    if (!loadedId) { const id = await getLatestVideoId(); if (id) { loadedId = id; videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`; videoEl.load(); } }
+    isPlaying = false; toggleButton.textContent = "▶ Play Video"; showPlane(true);
+  });
+  target.addEventListener("targetLost", () => { document.body.classList.remove("found"); closeCatalog(); if (!videoEl.paused) videoEl.pause(); showPlane(false); isPlaying = false; toggleButton.textContent = "▶ Play Video"; });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) { videoEl.muted = false; await videoEl.play(); toggleButton.textContent = "⏸ Pause Video"; isPlaying = true; showPlane(true); }
+      else { videoEl.pause(); toggleButton.textContent = "▶ Play Video"; isPlaying = false; }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
