@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0d0a09">
+<title>CHOCO·AI — The Kinetic Stack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{
+  --bg:#0d0a09;
+  --surface:#181311;
+  --ivory:#F7F2E8;
+  --amber:#FFB800;
+  --amber-dim:rgba(255,184,0,.22);
+  --mint:#3EE896;
+  --coral:#FF5D5D;
+  --muted:#9C8F86;
+  --line:rgba(247,242,232,.14);
+  --serif:'Instrument Serif',Georgia,serif;
+  --sans:'Space Grotesk',system-ui,sans-serif;
+  --st:env(safe-area-inset-top,0px);
+  --sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ivory);font:400 15px/1.4 var(--sans);user-select:none;-webkit-user-select:none}
+button,input{font-family:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+
+/* Camera & AR */
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.stage-open a-scene,body.stage-open #rawCameraFeed{filter:blur(14px) brightness(.2);pointer-events:none;transition:filter .5s ease}
+
+/* ---------- Boot Loader ---------- */
+#bootLoader{
+  position:fixed;inset:0;z-index:99999;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  transition:opacity .65s ease,visibility .65s ease;
+}
+#bootLoader.done{opacity:0;visibility:hidden;pointer-events:none}
+.boot-ring{
+  width:72px;height:72px;border-radius:50%;border:2px solid var(--line);
+  border-top-color:var(--amber);display:grid;place-items:center;
+  animation:spin 1.1s cubic-bezier(.6,.2,.4,.8) infinite;
+}
+.boot-ring span{font:italic 400 32px/1 var(--serif);color:var(--amber);animation:spinRev 1.1s cubic-bezier(.6,.2,.4,.8) infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinRev{to{transform:rotate(-360deg)}}
+.boot-label{font:600 12px/1 var(--sans);letter-spacing:.26em;text-transform:uppercase;color:var(--ivory)}
+
+/* ---------- Liquid Wave SVG Curtain ---------- */
+#waveCurtain{
+  position:fixed;inset:0;z-index:2500;pointer-events:none;
+  transform:translateY(105%);transition:transform .72s cubic-bezier(.77,0,.18,1);
+}
+#waveCurtain.sweep{transform:translateY(-105%)}
+#waveCurtain svg{width:100%;height:125%;display:block;fill:var(--amber)}
+
+/* ---------- AR Radar-Ripple HUD ---------- */
+#arHud{position:fixed;inset:0;z-index:500;pointer-events:none;transition:opacity .35s ease}
+body.stage-open #arHud{opacity:0;pointer-events:none}
+
+.hud-bar{
+  position:absolute;top:max(14px,var(--st));left:16px;right:16px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.hud-logo{
+  font:italic 400 24px/1 var(--serif);color:var(--ivory);
+  padding:6px 14px;border-radius:999px;background:rgba(13,10,9,.68);
+  border:1px solid var(--line);backdrop-filter:blur(10px);
+}
+.hud-state{
+  display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
+  background:rgba(13,10,9,.68);border:1px solid var(--line);backdrop-filter:blur(10px);
+  font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+}
+.s-dot{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px var(--amber);animation:blink 1.4s infinite}
+body.found .s-dot{background:var(--mint);box-shadow:0 0 12px var(--mint);animation:none}
+@keyframes blink{50%{opacity:.25}}
+
+/* Expanding Radar Reticle */
+#radar{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(68vw,260px);aspect-ratio:1;display:grid;place-items:center;
+  transition:opacity .35s ease,transform .4s ease;
+}
+body.found #radar{opacity:0;transform:translate(-50%,-50%) scale(1.25)}
+.r-ring{
+  position:absolute;inset:0;border-radius:50%;border:1px solid var(--amber);
+  opacity:0;animation:radarWave 2.6s cubic-bezier(.15,.6,.35,1) infinite;
+}
+.r-ring:nth-child(2){animation-delay:.85s}
+.r-ring:nth-child(3){animation-delay:1.7s}
+@keyframes radarWave{
+  0%{transform:scale(.35);opacity:.85}
+  100%{transform:scale(1.15);opacity:0}
+}
+.r-core{
+  width:14px;height:14px;border-radius:50%;border:2px solid var(--amber);
+  background:rgba(255,184,0,.25);box-shadow:0 0 20px var(--amber);
+}
+.r-text{
+  position:absolute;bottom:-42px;left:0;right:0;text-align:center;
+  font:italic 400 22px/1 var(--serif);color:var(--ivory);text-shadow:0 2px 12px #000;
+}
+
+.ar-dock{
+  position:absolute;bottom:max(22px,var(--sb));left:16px;right:16px;
+  display:flex;justify-content:center;gap:10px;pointer-events:auto;
+}
+.mag-btn{
+  height:52px;padding:0 24px;border-radius:999px;border:1px solid var(--line);
+  background:rgba(13,10,9,.82);color:var(--ivory);backdrop-filter:blur(14px);
+  font:600 13px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;
+  display:inline-flex;align-items:center;gap:10px;cursor:pointer;
+  transition:transform .2s cubic-bezier(.34,1.56,.64,1),background .2s;
+}
+.mag-btn.amber{background:var(--amber);border-color:var(--amber);color:#0d0a09}
+.mag-btn:active{transform:scale(.93)}
+#toggleButton{display:none}
+body.found #toggleButton{display:inline-flex}
+
+/* ---------- KINETIC STACK STAGE ---------- */
+#stage{
+  position:fixed;inset:0;z-index:2000;background:var(--bg);
+  display:flex;flex-direction:column;overflow:hidden;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .35s ease,visibility .35s ease;
+}
+#stage.open{opacity:1;visibility:visible;pointer-events:auto}
+
+/* Kinetic Background Marquee */
+.marquee-bg{
+  position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:center;gap:12vh;opacity:.055;
+}
+.m-track{
+  display:flex;white-space:nowrap;font:italic 400 clamp(72px,18vw,150px)/1 var(--serif);
+  color:var(--ivory);will-change:transform;
+}
+.m-track.l{animation:marqL 28s linear infinite}
+.m-track.r{animation:marqR 34s linear infinite}
+@keyframes marqL{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes marqR{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+
+/* Header */
+.st-head{
+  position:relative;z-index:20;
+  padding:calc(12px + var(--st)) 16px 8px;
+}
+.st-row{display:flex;align-items:center;gap:8px;max-width:980px;margin:0 auto}
+.st-brand{font:italic 400 28px/1 var(--serif);color:var(--amber)}
+.st-sp{flex:1}
+.st-search{
+  width:0;opacity:0;height:38px;padding:0;border:0;border-bottom:1.5px solid var(--amber);
+  background:transparent;color:var(--ivory);font-size:14px;outline:0;
+  transition:width .35s cubic-bezier(.2,.8,.2,1),opacity .25s;
+}
+.st-search.show{width:min(44vw,210px);opacity:1;padding:0 6px}
+.st-ico{
+  width:40px;height:40px;border-radius:50%;border:1px solid var(--line);
+  background:var(--surface);color:var(--ivory);display:grid;place-items:center;
+  cursor:pointer;position:relative;transition:border-color .2s,transform .2s;
+}
+.st-ico:active{transform:scale(.9)}
+.st-ico svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7}
+.box-badge{
+  position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;
+  border-radius:999px;background:var(--amber);color:#0d0a09;
+  font:700 11px/20px var(--sans);text-align:center;display:none;
+}
+.box-badge.show{display:block;animation:popBounce .4s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popBounce{0%{transform:scale(.4)}100%{transform:scale(1)}}
+
+/* Category Filter Bar */
+.cat-strip{
+  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+  max-width:980px;margin:10px auto 0;padding-bottom:4px;
+}
+.cat-strip::-webkit-scrollbar{display:none}
+.cat-btn{
+  flex:none;height:32px;padding:0 14px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(24,19,17,.7);color:var(--muted);
+  font:600 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;
+  cursor:pointer;transition:all .25s;
+}
+.cat-btn.active{background:var(--ivory);border-color:var(--ivory);color:#0d0a09}
+
+/* Physics Swipe Card Arena */
+.arena{
+  position:relative;z-index:10;flex:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:8px 16px;touch-action:none;
+}
+.deck-stack{
+  position:relative;width:min(82vw,340px);height:min(52vh,430px);
+}
+.k-card{
+  position:absolute;inset:0;border-radius:26px;overflow:hidden;
+  background:var(--surface);border:1px solid var(--line);
+  box-shadow:0 24px 60px rgba(0,0,0,.65);
+  will-change:transform,opacity;cursor:grab;
+  transition:transform .45s cubic-bezier(.22,1,.36,1),opacity .35s ease;
+}
+.k-card:active{cursor:grabbing}
+.k-card.dragging{transition:none}
+.k-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.k-card::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(13,10,9,.15) 0%,transparent 40%,rgba(13,10,9,.92) 100%);
+}
+.k-stamp{
+  position:absolute;top:22px;padding:6px 14px;border-radius:10px;
+  font:700 16px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+  border:2px solid;opacity:0;z-index:5;pointer-events:none;
+}
+.k-stamp.like{left:18px;color:var(--mint);border-color:var(--mint);background:rgba(13,10,9,.7);transform:rotate(-12deg)}
+.k-stamp.nope{right:18px;color:var(--coral);border-color:var(--coral);background:rgba(13,10,9,.7);transform:rotate(12deg)}
+
+.k-meta{
+  position:absolute;left:18px;right:18px;bottom:18px;z-index:4;pointer-events:none;
+}
+.k-cat{font:600 10px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin-bottom:5px}
+.k-name{font:italic 400 clamp(26px,6.5vw,34px)/1.05 var(--serif);color:var(--ivory);text-transform:capitalize}
+.k-hint{font-size:11px;color:var(--muted);margin-top:6px}
+
+/* Action Controls under Stack */
+.controls{
+  display:flex;align-items:center;justify-content:center;gap:14px;margin-top:16px;z-index:15;
+}
+.c-btn{
+  width:52px;height:52px;border-radius:50%;border:1px solid var(--line);
+  background:var(--surface);color:var(--ivory);font-size:18px;
+  display:grid;place-items:center;cursor:pointer;
+  transition:transform .2s cubic-bezier(.34,1.56,.64,1),border-color .2s,background .2s;
+}
+.c-btn:active{transform:scale(.88)}
+.c-btn.skip:hover{border-color:var(--coral);color:var(--coral)}
+.c-btn.add{width:60px;height:60px;background:var(--amber);border-color:var(--amber);color:#0d0a09;font-size:22px;font-weight:700}
+.c-btn.info:hover{border-color:var(--ivory)}
+
+/* Bottom Kinetic Filmstrip Scrubber */
+.filmstrip{
+  position:relative;z-index:20;
+  padding:8px 16px calc(12px + var(--sb));
+  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+  justify-content:safe center;
+}
+.filmstrip::-webkit-scrollbar{display:none}
+.f-thumb{
+  flex:none;width:44px;height:44px;border-radius:12px;overflow:hidden;
+  border:2px solid transparent;opacity:.45;cursor:pointer;padding:0;background:var(--surface);
+  transition:transform .25s cubic-bezier(.34,1.56,.64,1),opacity .25s,border-color .25s;
+}
+.f-thumb.active{opacity:1;border-color:var(--amber);transform:scale(1.12)}
+.f-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* Floating Toast */
+#toast{
+  position:fixed;top:calc(68px + var(--st));left:50%;transform:translate(-50%,-20px);
+  z-index:3500;padding:8px 16px;border-radius:999px;
+  background:var(--mint);color:#06120c;font:700 12px/1 var(--sans);letter-spacing:.06em;
+  opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.34,1.56,.64,1);
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+.empty-card{
+  position:absolute;inset:0;border-radius:26px;border:1px dashed var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:24px;color:var(--muted);
+}
+.empty-card strong{font:italic 400 28px var(--serif);color:var(--amber);margin-bottom:6px}
+
+/* ---------- DETAIL MODAL ---------- */
+#detailModal{
+  position:fixed;inset:0;z-index:3000;background:rgba(8,6,5,.86);backdrop-filter:blur(12px);
+  display:none;align-items:flex-end;justify-content:center;padding:12px;
+}
+#detailModal.open{display:flex}
+@media(min-width:700px){#detailModal{align-items:center}}
+.d-box{
+  width:100%;max-width:760px;max-height:90vh;overflow-y:auto;
+  background:var(--surface);border:1px solid var(--line);border-radius:28px;
+  display:grid;grid-template-columns:1fr;position:relative;
+  animation:popUp .35s cubic-bezier(.22,1,.36,1);
+}
+@media(min-width:700px){.d-box{grid-template-columns:1fr 1fr}}
+@keyframes popUp{from{transform:translateY(40px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+.d-img{aspect-ratio:1/1;background:#0d0a09;overflow:hidden}
+.d-img img{width:100%;height:100%;object-fit:cover;display:block}
+.d-close{
+  position:absolute;top:12px;right:12px;z-index:5;width:38px;height:38px;border-radius:50%;
+  border:1px solid var(--line);background:rgba(13,10,9,.8);color:var(--ivory);cursor:pointer;
+}
+.d-body{padding:22px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.d-cat{font:600 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--amber)}
+#dName{margin:0;font:italic 400 clamp(28px,7vw,38px)/1.05 var(--serif);text-transform:capitalize}
+.d-copy{margin:0;font-size:13.5px;color:var(--muted);line-height:1.55}
+
+.cfg-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wt-pills{display:flex;gap:6px}
+.wt-p{
+  height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);
+  background:transparent;color:var(--muted);font:600 12px/1 var(--sans);cursor:pointer;
+}
+.wt-p.active{background:var(--amber);border-color:var(--amber);color:#0d0a09}
+.qty-ctrl{display:inline-flex;align-items:center;gap:10px;padding:4px 8px;border-radius:10px;border:1px solid var(--line)}
+.qty-ctrl button{width:26px;height:26px;border-radius:8px;border:0;background:rgba(255,255,255,.08);color:var(--ivory);cursor:pointer}
+
+.d-acts{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.a-btn{
+  height:46px;border-radius:14px;border:1px solid var(--line);
+  background:transparent;color:var(--ivory);font:600 13px/1 var(--sans);
+  letter-spacing:.06em;text-transform:uppercase;display:grid;place-items:center;
+  text-decoration:none;cursor:pointer;
+}
+.a-btn.amber{background:var(--amber);border-color:var(--amber);color:#0d0a09}
+
+/* ---------- BOX DRAWER ---------- */
+#boxDrawer{
+  position:fixed;inset:0;z-index:3200;background:rgba(8,6,5,.82);backdrop-filter:blur(10px);
+  display:none;align-items:flex-end;justify-content:center;padding:10px;
+}
+#boxDrawer.open{display:flex}
+.b-panel{
+  width:100%;max-width:480px;max-height:82vh;background:var(--surface);
+  border:1px solid var(--line);border-radius:26px;overflow:hidden;
+  display:flex;flex-direction:column;animation:popUp .3s ease;
+}
+.b-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.b-head h3{margin:0;font:italic 400 24px/1 var(--serif);color:var(--amber)}
+.b-list{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.b-row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.b-row img{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none}
+.b-row-t{flex:1;min-width:0}
+.b-row-t strong{display:block;font-size:14px;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-row-t span{font-size:11.5px;color:var(--amber)}
+.b-del{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
+.b-foot{padding:14px 16px calc(14px + var(--sb));border-top:1px solid var(--line);display:flex;gap:10px}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+
+<!-- Boot Loader -->
+<div id="bootLoader">
+  <div class="boot-ring"><span>C</span></div>
+  <div class="boot-label">Choco·AI · Initializing</div>
+</div>
+
+<!-- Liquid Wave SVG Curtain -->
+<div id="waveCurtain">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="none">
+    <path d="M0,120 C320,240 620,0 960,110 C1200,190 1350,80 1440,120 L1440,900 L0,900 Z"/>
+  </svg>
+</div>
+
+<!-- AR Radar-Ripple HUD -->
+<div id="arHud">
+  <div class="hud-bar">
+    <div class="hud-logo">Choco·AI</div>
+    <div class="hud-state"><span class="s-dot"></span><span id="statusText">Scanning</span></div>
+  </div>
+
+  <div id="radar">
+    <div class="r-ring"></div><div class="r-ring"></div><div class="r-ring"></div>
+    <div class="r-core"></div>
+    <div class="r-text">Present your drive card</div>
+  </div>
+
+  <div class="ar-dock">
+    <button class="mag-btn amber" id="openCatalogBtn">Open Kinetic Menu</button>
+    <button class="mag-btn" id="toggleButton">▶ Play Video</button>
+  </div>
+</div>
+
+<!-- KINETIC STACK STAGE -->
+<section id="stage" aria-hidden="true">
+  <div class="marquee-bg" aria-hidden="true">
+    <div class="m-track l">CHOCO·AI • ARTISAN CACAO • SMALL BATCH • CHOCO·AI • ARTISAN CACAO • SMALL BATCH •&nbsp;</div>
+    <div class="m-track r">HANDCRAFTED • HOMEMADE • CURATED BOXES • HANDCRAFTED • HOMEMADE • CURATED BOXES •&nbsp;</div>
+  </div>
+
+  <header class="st-head">
+    <div class="st-row">
+      <div class="st-brand">Choco·AI</div>
+      <div class="st-sp"></div>
+      <input type="search" id="sInp" class="st-search" placeholder="Search…" autocomplete="off" aria-label="Search chocolates">
+      <button class="st-ico" id="sBtn" aria-label="Search">
+        <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8"/><path d="M10.8 10.8L14.5 14.5"/></svg>
+      </button>
+      <button class="st-ico" id="openBoxBtn" aria-label="Open tasting box">
+        <svg viewBox="0 0 16 16"><path d="M2.5 5.5h11l-1 8h-9l-1-8z"/><path d="M5.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5"/></svg>
+        <span class="box-badge" id="boxBadge">0</span>
+      </button>
+      <button class="st-ico" id="closeCatalogBtn" aria-label="Close">
+        <svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+    </div>
+    <nav class="cat-strip" id="tabs" aria-label="Collections"></nav>
+  </header>
+
+  <main class="arena">
+    <div class="deck-stack" id="deckStack"></div>
+    <div class="controls">
+      <button class="c-btn skip" id="btnSkip" aria-label="Next chocolate">✕</button>
+      <button class="c-btn add" id="btnAdd" aria-label="Add to box">+</button>
+      <button class="c-btn info" id="btnInfo" aria-label="Details">i</button>
+    </div>
+  </main>
+
+  <div class="filmstrip" id="filmstrip"></div>
+</section>
+
+<div id="toast">Added to Tasting Box ✓</div>
+
+<!-- Detail Modal -->
+<div id="detailModal" aria-hidden="true">
+  <div class="d-box" role="dialog" aria-modal="true" aria-labelledby="dName">
+    <button class="d-close" id="dClose" aria-label="Close">✕</button>
+    <div class="d-img"><img id="dImg" alt=""></div>
+    <div class="d-body">
+      <div class="d-cat" id="dCat"></div>
+      <h2 id="dName"></h2>
+      <p class="d-copy">Small-batch homemade chocolate. Choose your pack weight and quantity, then add to your Tasting Box or order directly.</p>
+      <div class="cfg-bar">
+        <div class="wt-pills" id="wtPills">
+          <button class="wt-p active" data-wt="250g">250g</button>
+          <button class="wt-p" data-wt="500g">500g</button>
+          <button class="wt-p" data-wt="1kg">1kg</button>
+        </div>
+        <div class="qty-ctrl">
+          <button id="qMinus" aria-label="Decrease">−</button>
+          <span id="qVal">1</span>
+          <button id="qPlus" aria-label="Increase">+</button>
+        </div>
+      </div>
+      <div class="d-acts">
+        <button class="a-btn amber" id="dAdd">Add to Tasting Box</button>
+        <button class="a-btn" id="dOrder">Order on WhatsApp</button>
+        <a class="a-btn" id="dCall" href="tel:+917019743880">Call Store</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Box Drawer -->
+<div id="boxDrawer" aria-hidden="true">
+  <div class="b-panel" role="dialog" aria-modal="true" aria-label="Tasting Box">
+    <div class="b-head">
+      <h3>Your Tasting Box</h3>
+      <button class="st-ico" id="closeBoxBtn" aria-label="Close">✕</button>
+    </div>
+    <div class="b-list" id="bList"></div>
+    <div class="b-foot">
+      <button class="a-btn" id="clearBoxBtn" style="flex:1">Clear</button>
+      <button class="a-btn amber" id="sendBoxBtn" style="flex:2">Order on WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<!-- A-Frame + MindAR Scene -->
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets>
+    <video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video>
+  </a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* Client-side inspect protection */
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e => {
+  if (e.key === "F12" || (e.ctrlKey && e.shiftKey && ["I","J","C"].includes(e.key.toUpperCase())) || (e.ctrlKey && e.key.toUpperCase() === "U")) e.preventDefault();
+});
+
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE";
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir": "1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH",
+  "classic-homemade": "1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet": "1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp",
+  "nuts-dry-fruit": "1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt",
+  "premium-luxury": "1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"
+};
+const CATEGORY_LABELS = {
+  "gift-souvenir": "Chocolate Gift & Souvenir Collection",
+  "classic-homemade": "Classic Homemade Chocolates",
+  "flavoured-gourmet": "Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit": "Nuts & Dry Fruit Chocolates",
+  "premium-luxury": "Premium & Luxury Chocolates"
+};
+const TAB_NAMES = {
+  "all": "All",
+  "gift-souvenir": "Gifts",
+  "classic-homemade": "Classic",
+  "flavoured-gourmet": "Flavoured",
+  "nuts-dry-fruit": "Nuts",
+  "premium-luxury": "Premium"
+};
+
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({
+        id: f.id,
+        name: cleanName(f.name),
+        category: slug,
+        categoryLabel: CATEGORY_LABELS[slug] || slug,
+        thumb: `https://drive.google.com/thumbnail?id=${f.id}&sz=w500`,
+        img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w1000`
+      }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items;
+  LOADED = true;
+  return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() {
+  const f = document.querySelector("#rawCameraFeed");
+  if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; }
+  if (f) f.srcObject = null;
+}
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed");
+  rawStarting = true;
+  try {
+    let s;
+    try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); }
+  finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), boot = $("#bootLoader"), sceneEl = $("a-scene");
+  const stage = $("#stage"), wave = $("#waveCurtain"), deckStack = $("#deckStack"), filmstrip = $("#filmstrip");
+  const tabsEl = $("#tabs"), sInp = $("#sInp"), statusText = $("#statusText"), toast = $("#toast");
+  const detailModal = $("#detailModal"), boxDrawer = $("#boxDrawer"), boxBadge = $("#boxBadge");
+
+  let isPlaying = false, transitioning = false, loadedId = null;
+  let activeTab = "all", searchTerm = "", filtered = [], curIdx = 0;
+  let detailItem = null, selWeight = "250g", selQty = 1, toastTimer = 0;
+  const box = new Map(); // id -> { item, weight, qty }
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  /* Preserve original video aspect ratio */
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight;
+    if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar >= 1) {
+      videoPlane.setAttribute("width", "1.1");
+      videoPlane.setAttribute("height", (1.1 / ar).toFixed(3));
+    } else {
+      videoPlane.setAttribute("height", "1.1");
+      videoPlane.setAttribute("width", (1.1 * ar).toFixed(3));
+    }
+  });
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 1600);
+  }
+
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  const sendSingle = (it, wt, qty) => wa(`Hello, I would like to order:\n• ${it.name} — ${wt} × ${qty} (${it.categoryLabel})\nPhoto: https://drive.google.com/file/d/${it.id}/view`);
+  const sendBox = () => {
+    if (!box.size) return;
+    const lines = [...box.values()].map((e, i) => `${i + 1}. ${e.item.name} — ${e.weight} × ${e.qty} (${e.item.categoryLabel})\n   https://drive.google.com/file/d/${e.item.id}/view`);
+    wa(`Hello, here is my Choco·AI Tasting Box:\n\n${lines.join("\n")}\n\nPlease confirm availability and price.`);
+  };
+
+  function syncBox() {
+    const entries = [...box.values()];
+    const total = entries.reduce((s, e) => s + e.qty, 0);
+    boxBadge.textContent = String(total);
+    boxBadge.classList.remove("show");
+    if (total > 0) { void boxBadge.offsetWidth; boxBadge.classList.add("show"); }
+
+    const listEl = $("#bList");
+    if (!entries.length) {
+      listEl.innerHTML = `<div style="text-align:center;padding:36px 16px;color:var(--muted)">Your box is empty. Swipe right on any chocolate to add it.</div>`;
+    } else {
+      listEl.innerHTML = entries.map(e => `
+        <div class="b-row">
+          <img src="${e.item.thumb}" alt="" referrerpolicy="no-referrer">
+          <div class="b-row-t"><strong>${esc(e.item.name)}</strong><span>${e.weight} × ${e.qty}</span></div>
+          <button class="b-del" data-rm="${e.item.id}" aria-label="Remove">✕</button>
+        </div>`).join("");
+    }
+  }
+
+  /* ===== PHYSICS CARD STACK ===== */
+  function rebuildStack() {
+    const q = searchTerm.toLowerCase();
+    filtered = CATALOG_ITEMS.filter(i =>
+      (activeTab === "all" || i.category === activeTab) &&
+      (!q || i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q))
+    );
+    if (curIdx >= filtered.length) curIdx = 0;
+
+    if (!LOADED) {
+      deckStack.innerHTML = `<div class="empty-card"><strong>Loading…</strong>Fetching fresh creations</div>`;
+      filmstrip.innerHTML = "";
+      return;
+    }
+    if (!filtered.length) {
+      deckStack.innerHTML = `<div class="empty-card"><strong>Nothing Found</strong>Try another search or collection</div>`;
+      filmstrip.innerHTML = "";
+      return;
+    }
+
+    // Render top 3 stacked cards
+    const visibleCount = Math.min(3, filtered.length);
+    let cardsHtml = "";
+    for (let layer = visibleCount - 1; layer >= 0; layer--) {
+      const idx = (curIdx + layer) % filtered.length;
+      const it = filtered[idx];
+      const scale = 1 - layer * 0.055;
+      const y = layer * 14;
+      const op = 1 - layer * 0.22;
+      cardsHtml += `
+        <article class="k-card" data-layer="${layer}" data-id="${it.id}" style="z-index:${10 - layer};transform:translate3d(0,${y}px,0) scale(${scale});opacity:${op}">
+          <span class="k-stamp like">+ Box</span>
+          <span class="k-stamp nope">Next</span>
+          <img src="${layer === 0 ? it.img : it.thumb}" alt="${esc(it.name)}" referrerpolicy="no-referrer">
+          <div class="k-meta">
+            <div class="k-cat">${esc(TAB_NAMES[it.category] || it.category)} · ${String(idx + 1).padStart(2,"0")}/${String(filtered.length).padStart(2,"0")}</div>
+            <div class="k-name">${esc(it.name)}</div>
+            <div class="k-hint">Swipe right to add · Swipe left for next · Tap for details</div>
+          </div>
+        </article>`;
+    }
+    deckStack.innerHTML = cardsHtml;
+    attachTopCardPhysics();
+
+    // Filmstrip scrubber
+    filmstrip.innerHTML = filtered.map((it, i) => `
+      <button class="f-thumb${i === curIdx ? " active" : ""}" data-jump="${i}" aria-label="${esc(it.name)}">
+        <img src="${it.thumb}" alt="" loading="lazy" referrerpolicy="no-referrer">
+      </button>`).join("");
+    const activeThumb = filmstrip.querySelector(".f-thumb.active");
+    if (activeThumb) activeThumb.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }
+
+  function throwCard(dir) {
+    const top = deckStack.querySelector('.k-card[data-layer="0"]');
+    if (!top || !filtered.length) return;
+    const it = filtered[curIdx];
+    top.classList.remove("dragging");
+    top.style.transform = `translate3d(${dir * window.innerWidth * 1.15}px, 40px, 0) rotate(${dir * 26}deg)`;
+    top.style.opacity = "0";
+
+    if (dir > 0) {
+      const existing = box.get(it.id);
+      box.set(it.id, { item: it, weight: existing ? existing.weight : "250g", qty: existing ? existing.qty + 1 : 1 });
+      syncBox();
+      showToast(`Added "${it.name}" to Box ✓`);
+      if (navigator.vibrate) navigator.vibrate(14);
+    }
+
+    setTimeout(() => {
+      curIdx = (curIdx + 1) % filtered.length;
+      rebuildStack();
+    }, 260);
+  }
+
+  function attachTopCardPhysics() {
+    const top = deckStack.querySelector('.k-card[data-layer="0"]');
+    if (!top) return;
+    const likeStamp = top.querySelector(".k-stamp.like");
+    const nopeStamp = top.querySelector(".k-stamp.nope");
+    let sx = 0, sy = 0, dx = 0, dy = 0, down = false;
+
+    const onDown = e => {
+      down = true; sx = e.clientX; sy = e.clientY; dx = 0; dy = 0;
+      top.classList.add("dragging");
+      top.setPointerCapture(e.pointerId);
+    };
+    const onMove = e => {
+      if (!down) return;
+      dx = e.clientX - sx; dy = (e.clientY - sy) * 0.35;
+      const rot = dx * 0.065;
+      top.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${rot}deg)`;
+      const prog = Math.min(1, Math.abs(dx) / 90);
+      likeStamp.style.opacity = dx > 12 ? prog : 0;
+      nopeStamp.style.opacity = dx < -12 ? prog : 0;
+    };
+    const onUp = () => {
+      if (!down) return;
+      down = false;
+      top.classList.remove("dragging");
+      if (Math.abs(dx) > 85) {
+        throwCard(dx > 0 ? 1 : -1);
+      } else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+        likeStamp.style.opacity = 0; nopeStamp.style.opacity = 0;
+        openDetail(filtered[curIdx]);
+      } else {
+        likeStamp.style.opacity = 0; nopeStamp.style.opacity = 0;
+        top.style.transform = "translate3d(0,0,0) scale(1)";
+      }
+    };
+    top.addEventListener("pointerdown", onDown);
+    top.addEventListener("pointermove", onMove);
+    top.addEventListener("pointerup", onUp);
+    top.addEventListener("pointercancel", onUp);
+  }
+
+  $("#btnSkip").addEventListener("click", () => throwCard(-1));
+  $("#btnAdd").addEventListener("click", () => throwCard(1));
+  $("#btnInfo").addEventListener("click", () => { if (filtered[curIdx]) openDetail(filtered[curIdx]); });
+
+  filmstrip.addEventListener("click", e => {
+    const btn = e.target.closest("[data-jump]");
+    if (!btn) return;
+    curIdx = Number(btn.dataset.jump);
+    rebuildStack();
+  });
+
+  /* Tabs & Search */
+  tabsEl.innerHTML = Object.keys(TAB_NAMES).map(k => `<button class="cat-btn${k === "all" ? " active" : ""}" data-t="${k}">${TAB_NAMES[k]}</button>`).join("");
+  tabsEl.addEventListener("click", e => {
+    const b = e.target.closest(".cat-btn");
+    if (!b || b.dataset.t === activeTab) return;
+    activeTab = b.dataset.t;
+    curIdx = 0;
+    tabsEl.querySelectorAll(".cat-btn").forEach(x => x.classList.toggle("active", x === b));
+    rebuildStack();
+  });
+
+  $("#sBtn").addEventListener("click", () => {
+    const on = sInp.classList.toggle("show");
+    if (on) sInp.focus();
+    else if (searchTerm) { sInp.value = ""; searchTerm = ""; curIdx = 0; rebuildStack(); }
+  });
+  let sTimer = 0;
+  sInp.addEventListener("input", e => {
+    clearTimeout(sTimer);
+    sTimer = setTimeout(() => { searchTerm = e.target.value.trim(); curIdx = 0; rebuildStack(); }, 200);
+  });
+
+  /* Detail Modal */
+  function openDetail(it) {
+    if (!it) return;
+    detailItem = it;
+    const ex = box.get(it.id);
+    selWeight = ex ? ex.weight : "250g";
+    selQty = ex ? ex.qty : 1;
+    $("#dImg").src = it.img; $("#dImg").alt = it.name;
+    $("#dName").textContent = it.name; $("#dCat").textContent = it.categoryLabel;
+    $("#dCall").setAttribute("href", "tel:" + STORE_PHONE);
+    $("#qVal").textContent = String(selQty);
+    $("#wtPills").querySelectorAll(".wt-p").forEach(b => b.classList.toggle("active", b.dataset.wt === selWeight));
+    detailModal.classList.add("open");
+    detailModal.setAttribute("aria-hidden", "false");
+  }
+  function closeDetail() {
+    detailModal.classList.remove("open");
+    detailModal.setAttribute("aria-hidden", "true");
+    detailItem = null;
+  }
+  $("#dClose").addEventListener("click", closeDetail);
+  detailModal.addEventListener("click", e => { if (e.target === detailModal) closeDetail(); });
+  $("#wtPills").addEventListener("click", e => {
+    const b = e.target.closest(".wt-p");
+    if (!b) return;
+    selWeight = b.dataset.wt;
+    $("#wtPills").querySelectorAll(".wt-p").forEach(x => x.classList.toggle("active", x === b));
+  });
+  $("#qMinus").addEventListener("click", () => { if (selQty > 1) $("#qVal").textContent = String(--selQty); });
+  $("#qPlus").addEventListener("click", () => { if (selQty < 20) $("#qVal").textContent = String(++selQty); });
+  $("#dAdd").addEventListener("click", () => {
+    if (!detailItem) return;
+    box.set(detailItem.id, { item: detailItem, weight: selWeight, qty: selQty });
+    syncBox();
+    showToast(`Saved ${selWeight} × ${selQty} to Box ✓`);
+    closeDetail();
+  });
+  $("#dOrder").addEventListener("click", () => { if (detailItem) sendSingle(detailItem, selWeight, selQty); });
+
+  /* Box Drawer */
+  $("#openBoxBtn").addEventListener("click", () => { boxDrawer.classList.add("open"); boxDrawer.setAttribute("aria-hidden", "false"); });
+  $("#closeBoxBtn").addEventListener("click", () => { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); });
+  boxDrawer.addEventListener("click", e => { if (e.target === boxDrawer) { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); } });
+  $("#bList").addEventListener("click", e => {
+    const rm = e.target.closest("[data-rm]");
+    if (rm) { box.delete(rm.dataset.rm); syncBox(); }
+  });
+  $("#clearBoxBtn").addEventListener("click", () => { box.clear(); syncBox(); boxDrawer.classList.remove("open"); });
+  $("#sendBoxBtn").addEventListener("click", sendBox);
+
+  document.addEventListener("keydown", e => {
+    if (!stage.classList.contains("open")) return;
+    if (e.key === "Escape") {
+      if (detailModal.classList.contains("open")) closeDetail();
+      else if (boxDrawer.classList.contains("open")) boxDrawer.classList.remove("open");
+      else closeCatalog();
+    } else if (!detailModal.classList.contains("open") && !boxDrawer.classList.contains("open")) {
+      if (e.key === "ArrowLeft") throwCard(-1);
+      if (e.key === "ArrowRight") throwCard(1);
+    }
+  });
+
+  rebuildStack();
+  await fetchDriveCatalog();
+  rebuildStack();
+  syncBox();
+
+  /* ===== LIQUID WAVE TRANSITION + AR CAMERA PAUSE/RESUME ===== */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed();
+    if (arBusy || !arRunning) return;
+    const ar = getAr();
+    if (!ar || !ar.video) return;
+    arBusy = true;
+    try {
+      ar.stop();
+      document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); });
+      arRunning = false;
+    } catch (e) { console.warn("Could not stop AR camera:", e); }
+    arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return;
+    const ar = getAr();
+    if (!ar) return;
+    arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); }
+    arBusy = false;
+    startRawCameraFeed();
+  }
+
+  function triggerWave(midCallback) {
+    wave.style.transition = "none";
+    wave.classList.remove("sweep");
+    void wave.offsetWidth;
+    wave.style.transition = "transform .72s cubic-bezier(.77,0,.18,1)";
+    wave.classList.add("sweep");
+    setTimeout(midCallback, 310);
+  }
+
+  function openCatalog() {
+    if (transitioning) return;
+    transitioning = true;
+    if (!videoEl.paused) videoEl.pause();
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    triggerWave(() => {
+      document.body.classList.add("stage-open");
+      stage.classList.add("open");
+      stage.setAttribute("aria-hidden", "false");
+      pauseCamera();
+    });
+    if (navigator.vibrate) navigator.vibrate(14);
+    setTimeout(() => { transitioning = false; }, 750);
+  }
+  function closeCatalog() {
+    if (transitioning || !stage.classList.contains("open")) return;
+    transitioning = true;
+    closeDetail();
+    boxDrawer.classList.remove("open");
+    triggerWave(() => {
+      stage.classList.remove("open");
+      stage.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("stage-open");
+      resumeCamera();
+    });
+    setTimeout(() => { transitioning = false; }, 750);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog);
+  $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Boot Dismiss */
+  let booted = false;
+  function dismissBoot() {
+    if (booted) return;
+    booted = true;
+    boot.classList.add("done");
+    setTimeout(() => { boot.style.display = "none"; clearInterval(uiKiller); }, 700);
+  }
+  sceneEl.addEventListener("arReady", dismissBoot);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissBoot(); });
+  const watcher = setInterval(() => {
+    const f = document.querySelector("video.mindar-camera, video[autoplay]");
+    if (f && f.readyState >= 2 && !f.paused) { dismissBoot(); clearInterval(watcher); }
+  }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissBoot(); }, 6000);
+
+  /* Target Found / Lost */
+  const showPlane = on => {
+    target.object3D.visible = on;
+    target.setAttribute("visible", String(on));
+    if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); }
+  };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    statusText.textContent = "Locked";
+    if (!loadedId) {
+      const id = await getLatestVideoId();
+      if (id) {
+        loadedId = id;
+        videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`;
+        videoEl.load();
+      }
+    }
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    showPlane(true);
+  });
+  target.addEventListener("targetLost", () => {
+    document.body.classList.remove("found");
+    statusText.textContent = "Scanning";
+    closeCatalog();
+    if (!videoEl.paused) videoEl.pause();
+    showPlane(false);
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+  });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) {
+        videoEl.muted = false;
+        await videoEl.play();
+        toggleButton.textContent = "⏸ Pause Video";
+        isPlaying = true;
+        showPlane(true);
+      } else {
+        videoEl.pause();
+        toggleButton.textContent = "▶ Play Video";
+        isPlaying = false;
+      }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
