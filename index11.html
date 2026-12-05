@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#ff4b2b">
+<title>Choco·AI | The Menu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{--red:#ff4b2b;--ink:#120805;--cream:#fff3e6;--display:'Anton','Impact',sans-serif;--sans:'Archivo',system-ui,sans-serif;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--ink);font:500 16px/1.4 var(--sans);-webkit-tap-highlight-color:transparent}
+button{font-family:inherit}:focus-visible{outline:4px solid var(--ink);outline-offset:-4px}
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.catalog-open a-scene,body.catalog-open #rawCameraFeed{filter:brightness(.2) blur(12px);pointer-events:none;transition:filter .6s}
+
+/* ---------- Loader & AR layer ---------- */
+#blackCurtain{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--red);transition:opacity .8s;pointer-events:none}
+.mono{font:400 clamp(64px,22vw,150px)/.9 var(--display);color:var(--ink);text-transform:uppercase;text-align:center;animation:jolt 1.4s steps(2) infinite}
+@keyframes jolt{50%{transform:translateX(6px)}}
+#loader{font:700 15px var(--sans);text-align:center;color:var(--ink)}
+#loader span{display:block;margin-top:2px;opacity:.7;font-weight:600}
+#brandMark{position:fixed;top:max(18px,var(--st));left:50%;transform:translateX(-50%) rotate(-2deg);z-index:500;padding:6px 16px;font:400 22px var(--display);text-transform:uppercase;color:var(--ink);background:var(--red);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);pointer-events:none;transition:opacity .4s}
+#scanHint{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:400;width:min(66vw,270px);aspect-ratio:1;pointer-events:none;transition:opacity .4s;border:5px solid #fff;box-shadow:8px 8px 0 var(--ink);animation:jolt 1.6s steps(2) infinite}
+#scanHintText{position:fixed;top:calc(50% + min(33vw,135px) + 28px);left:0;right:0;z-index:400;text-align:center;font:400 clamp(24px,7vw,34px) var(--display);text-transform:uppercase;color:#fff;pointer-events:none;transition:opacity .4s;text-shadow:3px 3px 0 var(--ink)}
+body.found #scanHint,body.found #scanHintText,body.found #brandMark{opacity:0}
+.pill{min-height:52px;padding:0 24px;border:3px solid var(--ink);border-radius:0;background:var(--red);color:var(--ink);font:400 20px var(--display);text-transform:uppercase;letter-spacing:.03em;cursor:pointer;box-shadow:5px 5px 0 var(--ink);transition:transform .12s,box-shadow .12s}
+.pill:active{transform:translate(5px,5px);box-shadow:none}
+#openCatalogBtn{position:fixed;bottom:max(26px,var(--sb));left:20px;z-index:1000}
+body.catalog-open #openCatalogBtn{opacity:0;pointer-events:none}
+.video-panel{position:fixed;bottom:max(26px,var(--sb));right:20px;z-index:100;opacity:0;transform:translateY(14px);transition:.5s;pointer-events:none}
+body.found .video-panel{opacity:1;transform:none;pointer-events:auto}body.catalog-open .video-panel{opacity:0;pointer-events:none}
+
+/* ---------- The poster menu ---------- */
+#catalogStage{position:fixed;inset:0;z-index:2000;pointer-events:none;overflow:hidden}
+#catalogSheet{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--red);color:var(--ink);transform:translateX(102%);visibility:hidden;transition:transform .65s cubic-bezier(.8,0,.15,1),visibility .65s}
+#catalogSheet.open{transform:none;visibility:visible;pointer-events:auto}
+.top{flex:none;padding:calc(10px + var(--st)) 14px 10px;border-bottom:4px solid var(--ink);background:var(--red);z-index:6}
+.row{display:flex;align-items:center;gap:8px;max-width:1100px;margin:0 auto}
+.logo{font:400 clamp(28px,7vw,40px)/1 var(--display);text-transform:uppercase;letter-spacing:.01em}
+.sp{flex:1}
+.top input{flex:0 1 240px;min-width:0;min-height:44px;padding:0 12px;border:3px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);font:600 15px var(--sans);outline:0}
+.top input:focus{box-shadow:4px 4px 0 var(--ink)}
+input::placeholder{color:#12080599}
+.tb{flex:none;min-height:44px;padding:0 14px;border:3px solid var(--ink);border-radius:0;background:var(--cream);color:var(--ink);font:400 17px var(--display);text-transform:uppercase;cursor:pointer}
+.tb.x{background:var(--ink);color:var(--cream);width:44px;padding:0}
+#boxBtn{display:none;background:#fff}#boxBtn.show{display:block}
+@media(max-width:520px){.top input{flex:1 1 80px}.logo{font-size:26px}}
+
+#scroller{flex:1;position:relative;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(30px + var(--sb))}
+.sec{position:relative}
+.band{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:10px;padding:9px 16px;background:var(--ink);color:var(--cream);font:400 clamp(16px,4vw,22px)/1.1 var(--display);text-transform:uppercase;letter-spacing:.04em}
+.band i{flex:none;width:16px;height:16px;background:var(--c);border:2px solid var(--cream)}
+.band span{margin-left:auto;font:700 13px var(--sans);letter-spacing:0}
+.item{border-bottom:4px solid var(--ink);scroll-margin-top:44px}
+.item>.hd{margin:0;font:inherit}
+.hd button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 12px;border:0;background:transparent;color:var(--ink);text-align:left;cursor:pointer;transition:background .2s,color .2s}
+.nm{font:400 clamp(34px,9vw,74px)/.98 var(--display);text-transform:uppercase;letter-spacing:.005em;overflow-wrap:anywhere}
+.item.inbox .nm:after{content:" ✓";color:#fff}
+.pl{position:relative;flex:none;width:38px;height:38px;border:3px solid currentColor;border-radius:50%;transition:transform .35s}
+.pl:before,.pl:after{content:"";position:absolute;left:50%;top:50%;width:16px;height:3px;background:currentColor;transform:translate(-50%,-50%)}
+.pl:after{transform:translate(-50%,-50%) rotate(90deg)}
+.item.open .hd button{background:var(--ink);color:var(--red)}
+.item.open .pl{transform:rotate(45deg)}
+.in{display:grid;grid-template-rows:0fr;background:var(--ink);transition:grid-template-rows .45s cubic-bezier(.2,.9,.2,1)}
+.item.open .in{grid-template-rows:1fr}
+.inn{overflow:hidden;min-height:0}
+.pane{padding:4px 16px 20px;display:grid;gap:16px;color:var(--cream)}
+.pane img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border:3px solid var(--cream);background:#2b1a14}
+.cat{margin:0;font:700 14px var(--sans);color:var(--red)}
+.acts{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.b{display:grid;place-items:center;min-height:52px;padding:0 18px;border:3px solid var(--cream);border-radius:0;background:transparent;color:var(--cream);font:400 19px var(--display);text-transform:uppercase;letter-spacing:.03em;cursor:pointer;text-decoration:none}
+.b.o{background:var(--red);border-color:var(--red);color:var(--ink)}
+.b.on{background:var(--cream);color:var(--ink)}
+.b:active{transform:scale(.98)}
+@media(min-width:760px){.pane{grid-template-columns:minmax(0,420px) 1fr;align-items:start;padding-bottom:26px}.acts{max-width:340px}}
+.msg{padding:60px 16px;font:400 clamp(34px,9vw,70px)/1 var(--display);text-transform:uppercase}
+.msg small{display:block;margin-top:12px;font:600 17px var(--sans);text-transform:none}
+.call{display:block;margin:0;padding:30px 16px;background:var(--ink);color:var(--red);font:400 clamp(34px,9vw,74px)/1 var(--display);text-transform:uppercase;text-decoration:none}
+.call small{display:block;margin-top:8px;font:600 15px var(--sans);color:var(--cream);text-transform:none}
+#peek{position:fixed;z-index:2600;width:230px;aspect-ratio:1;object-fit:cover;border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);pointer-events:none;opacity:0;transform:rotate(-4deg) scale(.9);transition:opacity .15s,transform .2s;background:#fff}
+#peek.show{opacity:1;transform:rotate(-4deg)}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+<div id="blackCurtain"><div class="mono">Choco·AI</div><div id="loader">Preparing your experience<span>Camera &amp; AR</span></div></div>
+<div id="brandMark">Choco·AI</div>
+<div id="scanHint"></div><div id="scanHintText">Show your drive card</div>
+<button class="pill" id="openCatalogBtn">See the menu</button>
+<div class="video-panel"><button class="pill" id="toggleButton">▶ Play Video</button></div>
+
+<div id="catalogStage"><div id="catalogSheet">
+  <header class="top"><div class="row">
+    <div class="logo">Choco·AI</div><div class="sp"></div>
+    <input type="search" id="searchInput" placeholder="Search" autocomplete="off" aria-label="Search chocolates">
+    <button class="tb" id="boxBtn">Send box</button>
+    <button class="tb x" id="closeCatalogBtn" aria-label="Close catalog">✕</button>
+  </div></header>
+  <div id="scroller"></div>
+</div></div>
+<img id="peek" alt="">
+
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets><video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video></a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE"; // restrict this key to your website (HTTP referrers) in Google Cloud Console
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir":"1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH","classic-homemade":"1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet":"1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp","nuts-dry-fruit":"1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt","premium-luxury":"1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"};
+const CATEGORY_LABELS = {
+  "gift-souvenir":"Chocolate Gift & Souvenir Collection","classic-homemade":"Classic Homemade Chocolates","flavoured-gourmet":"Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit":"Nuts & Dry Fruit Chocolates","premium-luxury":"Premium & Luxury Chocolates"};
+const BAND_COLORS = {"gift-souvenir":"#ff8fb8","classic-homemade":"#c8742c","flavoured-gourmet":"#34d399","nuts-dry-fruit":"#ffd23f","premium-luxury":"#a78bfa"};
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({ id: f.id, name: cleanName(f.name), category: slug, categoryLabel: CATEGORY_LABELS[slug] || slug,
+        thumb: `https://drive.google.com/thumbnail?id=${f.id}&sz=w400`, img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w1000` }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items; LOADED = true; return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() { const f = document.querySelector("#rawCameraFeed"); if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; } if (f) f.srcObject = null; }
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed"); rawStarting = true;
+  try {
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch (e) { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); } finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), curtain = $("#blackCurtain"), sceneEl = $("a-scene");
+  const sheet = $("#catalogSheet"), scroller = $("#scroller"), boxBtn = $("#boxBtn"), peek = $("#peek");
+  const search = $("#searchInput");
+  let isPlaying = false, transitioning = false, loadedId = null, term = "", openId = null;
+  const box = new Map();
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight; if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar > 1) { const rx = 1 / ar; videoPlane.setAttribute("material", `repeat: ${rx} 1; offset: ${(1 - rx) / 2} 0`); }
+    else videoPlane.setAttribute("material", `repeat: 1 ${ar}; offset: 0 ${(1 - ar) / 2}`);
+  });
+
+  /* ================= THE POSTER MENU ================= */
+  function build() {
+    openId = null; let html = "";
+    const q = term.toLowerCase();
+    const items = CATALOG_ITEMS.filter(i => !q || i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q));
+    Object.keys(CATEGORY_LABELS).forEach(slug => {
+      const l = items.filter(i => i.category === slug); if (!l.length) return;
+      html += `<section class="sec"><div class="band" style="--c:${BAND_COLORS[slug]}"><i></i>${esc(CATEGORY_LABELS[slug])}<span>${l.length}</span></div>` +
+        l.map(it => `<div class="item${box.has(it.id) ? " inbox" : ""}" data-id="${it.id}"><h3 class="hd"><button aria-expanded="false" data-t="${it.id}" data-thumb="${it.thumb}"><span class="nm">${esc(it.name)}</span><span class="pl"></span></button></h3>` +
+          `<div class="in" inert><div class="inn"><div class="pane"><img alt="${esc(it.name)}" data-src="${it.img}" decoding="async" referrerpolicy="no-referrer"><div><p class="cat">${esc(it.categoryLabel)}</p><div class="acts"><button class="b o" data-order="${it.id}">Order on WhatsApp</button><button class="b" data-add="${it.id}">${box.has(it.id) ? "In my box ✓" : "Add to box"}</button><a class="b" href="tel:${STORE_PHONE}">Call the store</a></div></div></div></div></div></div>`).join("") + `</section>`;
+    });
+    if (!LOADED) html = `<div class="msg">Melting the chocolate…</div>`;
+    else if (!items.length) html = `<div class="msg">Nothing matches “${esc(term)}”<small>Try a shorter name, or clear the search.</small></div>`;
+    else html += `<a class="call" href="tel:${STORE_PHONE}">Call the store<small>Gift boxes and custom orders are made to request.</small></a>`;
+    scroller.innerHTML = html;
+  }
+  function setOpen(item, on) {
+    const b = item.querySelector("[data-t]"), inn = item.querySelector(".in");
+    item.classList.toggle("open", on); b.setAttribute("aria-expanded", String(on)); inn.toggleAttribute("inert", !on);
+    if (on) { const im = item.querySelector("img[data-src]"); if (im) { im.src = im.dataset.src; im.removeAttribute("data-src"); } }
+  }
+  function toggle(id) {
+    const item = scroller.querySelector(`.item[data-id="${id}"]`); if (!item) return;
+    const was = openId === id;
+    if (openId) { const o = scroller.querySelector(`.item[data-id="${openId}"]`); if (o) setOpen(o, false); openId = null; }
+    if (!was) { setOpen(item, true); openId = id; setTimeout(() => item.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }
+    peek.classList.remove("show");
+    if (navigator.vibrate) navigator.vibrate(8);
+  }
+  const find = id => CATALOG_ITEMS.find(i => i.id === id);
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  scroller.addEventListener("click", e => {
+    const t = e.target.closest("[data-t]"), a = e.target.closest("[data-add]"), o = e.target.closest("[data-order]");
+    if (t) toggle(t.dataset.t);
+    else if (a) { const it = find(a.dataset.add); if (!it) return; box.has(it.id) ? box.delete(it.id) : box.set(it.id, it); a.textContent = box.has(it.id) ? "In my box ✓" : "Add to box"; a.closest(".item").classList.toggle("inbox", box.has(it.id)); syncBox(); }
+    else if (o) { const it = find(o.dataset.order); if (it) wa(`Hello, I would like to order "${it.name}" (${it.categoryLabel}).\nPhoto: https://drive.google.com/file/d/${it.id}/view`); }
+  });
+  function syncBox() { const n = box.size; boxBtn.classList.toggle("show", n > 0); boxBtn.textContent = `Send box (${n})`; }
+  boxBtn.addEventListener("click", () => {
+    if (!box.size) return;
+    const lines = [...box.values()].map((it, i) => `${i + 1}. ${it.name} (${it.categoryLabel})\n   https://drive.google.com/file/d/${it.id}/view`);
+    wa(`Hello, I would like to order these chocolates from Choco·AI:\n\n${lines.join("\n")}\n\nPlease confirm availability and price.`);
+  });
+  search.addEventListener("input", e => { term = e.target.value.trim(); scroller.scrollTop = 0; build(); });
+
+  /* desktop only: a photo follows the pointer over the names */
+  if (matchMedia("(hover:hover) and (pointer:fine)").matches) {
+    scroller.addEventListener("mouseover", e => { const b = e.target.closest("[data-thumb]"); if (!b || b.closest(".item.open")) return; peek.src = b.dataset.thumb; peek.classList.add("show"); });
+    scroller.addEventListener("mouseout", e => { if (e.target.closest("[data-thumb]")) peek.classList.remove("show"); });
+    scroller.addEventListener("mousemove", e => { peek.style.left = Math.min(innerWidth - 250, e.clientX + 24) + "px"; peek.style.top = Math.min(innerHeight - 250, Math.max(70, e.clientY - 115)) + "px"; });
+  }
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet.classList.contains("open")) { if (openId) toggle(openId); else closeCatalog(); } });
+
+  build(); await fetchDriveCatalog(); build();
+
+  /* ================= AR camera pause/resume ================= */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed(); if (arBusy || !arRunning) return;
+    const ar = getAr(); if (!ar || !ar.video) return; arBusy = true;
+    try { ar.stop(); document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); }); arRunning = false; }
+    catch (e) { console.warn("Could not stop AR camera:", e); } arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return; const ar = getAr(); if (!ar) return; arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); } arBusy = false; startRawCameraFeed();
+  }
+  function openCatalog() {
+    if (transitioning) return; transitioning = true;
+    if (!videoEl.paused) videoEl.pause(); isPlaying = false; toggleButton.textContent = "▶ Play Video";
+    document.body.classList.add("catalog-open"); sheet.classList.add("open"); scroller.scrollTop = 0; pauseCamera(); if (navigator.vibrate) navigator.vibrate(12);
+    setTimeout(() => { transitioning = false; }, 700);
+  }
+  function closeCatalog() {
+    if (transitioning || !sheet.classList.contains("open")) return; transitioning = true; peek.classList.remove("show");
+    sheet.classList.remove("open"); document.body.classList.remove("catalog-open"); resumeCamera(); setTimeout(() => { transitioning = false; }, 700);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog); $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Curtain */
+  let curtainGone = false;
+  function dismissCurtain() { if (curtainGone) return; curtainGone = true; curtain.style.opacity = "0"; setTimeout(() => { curtain.style.display = "none"; clearInterval(uiKiller); }, 800); }
+  sceneEl.addEventListener("arReady", dismissCurtain);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissCurtain(); });
+  const watcher = setInterval(() => { const f = document.querySelector("video.mindar-camera, video[autoplay]"); if (f && f.readyState >= 2 && !f.paused) { dismissCurtain(); clearInterval(watcher); } }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissCurtain(); }, 6000);
+
+  /* Target found / lost */
+  const showPlane = on => { target.object3D.visible = on; target.setAttribute("visible", String(on)); if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); } };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    if (!loadedId) { const id = await getLatestVideoId(); if (id) { loadedId = id; videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`; videoEl.load(); } }
+    isPlaying = false; toggleButton.textContent = "▶ Play Video"; showPlane(true);
+  });
+  target.addEventListener("targetLost", () => { document.body.classList.remove("found"); closeCatalog(); if (!videoEl.paused) videoEl.pause(); showPlane(false); isPlaying = false; toggleButton.textContent = "▶ Play Video"; });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) { videoEl.muted = false; await videoEl.play(); toggleButton.textContent = "⏸ Pause Video"; isPlaying = true; showPlane(true); }
+      else { videoEl.pause(); toggleButton.textContent = "▶ Play Video"; isPlaying = false; }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
