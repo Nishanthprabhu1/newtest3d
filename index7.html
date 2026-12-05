@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#3a1d17">
+<title>Choco·AI | The Gift Box</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Figtree:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{--cocoa:#3a1d17;--cocoa2:#54291f;--rasp:#9b1b3f;--blush:#f7e4e1;--blush2:#efd0cd;--pist:#c9d8a8;--foil:#d9b36a;--ink:#2b1511;
+--serif:'DM Serif Display',Georgia,serif;--sans:'Figtree',system-ui,sans-serif;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--cocoa);color:var(--blush);font:500 16px/1.5 var(--sans);-webkit-tap-highlight-color:transparent}
+button{font-family:inherit}:focus-visible{outline:3px solid var(--rasp);outline-offset:2px}
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.catalog-open a-scene,body.catalog-open #rawCameraFeed{filter:brightness(.2) blur(12px);pointer-events:none;transition:filter .6s}
+
+/* ---------- Loader & AR layer ---------- */
+#blackCurtain{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:var(--cocoa);transition:opacity .8s;pointer-events:none}
+.mono{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;font:400 40px var(--serif);color:var(--cocoa);background:var(--foil);box-shadow:0 0 0 8px var(--cocoa2),0 0 0 9px var(--foil);animation:pulse 2s ease-in-out infinite}
+#loader{font:italic 400 20px var(--serif);text-align:center;color:var(--blush)}
+#loader span{display:block;font:600 13px var(--sans);font-style:normal;color:var(--foil);margin-top:6px}
+@keyframes pulse{50%{transform:scale(.94)}}
+#brandMark{position:fixed;top:max(18px,var(--st));left:50%;transform:translateX(-50%);z-index:500;padding:8px 22px;border-radius:999px;font:400 18px var(--serif);color:var(--blush);background:rgba(58,29,23,.7);border:1px solid rgba(217,179,106,.5);pointer-events:none;transition:opacity .4s}
+#scanHint{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:400;width:min(66vw,270px);aspect-ratio:1;pointer-events:none;transition:opacity .4s;border:2px dashed var(--foil);border-radius:50%;animation:spin 18s linear infinite}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+#scanHintText{position:fixed;top:calc(50% + min(33vw,135px) + 22px);left:0;right:0;z-index:400;text-align:center;font:italic 400 20px var(--serif);pointer-events:none;transition:opacity .4s}
+body.found #scanHint,body.found #scanHintText,body.found #brandMark{opacity:0}
+.pill{min-height:50px;padding:0 26px;border:0;border-radius:999px;background:var(--blush);color:var(--cocoa);font:700 15px var(--sans);cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:transform .2s}
+.pill:active{transform:scale(.96)}
+#openCatalogBtn{position:fixed;bottom:max(26px,var(--sb));left:20px;z-index:1000;background:var(--rasp);color:#fff}
+body.catalog-open #openCatalogBtn{opacity:0;pointer-events:none}
+.video-panel{position:fixed;bottom:max(26px,var(--sb));right:20px;z-index:100;opacity:0;transform:translateY(14px);transition:.5s;pointer-events:none}
+body.found .video-panel{opacity:1;transform:none;pointer-events:auto}body.catalog-open .video-panel{opacity:0;pointer-events:none}
+
+/* ---------- The gift box catalog ---------- */
+#catalogStage{position:fixed;inset:0;z-index:2000;pointer-events:none;overflow:hidden}
+#catalogSheet{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--blush);color:var(--ink);transform:translateY(102%);transition:transform .7s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+#catalogSheet.open{transform:none;visibility:visible;pointer-events:auto}
+.top{flex:none;padding:calc(10px + var(--st)) 16px 0;background:var(--blush);z-index:5}
+.bar{display:flex;align-items:center;gap:10px;max-width:1100px;margin:0 auto}
+.logo{font:400 26px var(--serif);color:var(--rasp);white-space:nowrap}
+.sp{flex:1}
+.search{position:relative;flex:1 1 130px;max-width:260px}
+.search input{width:100%;min-height:42px;padding:6px 14px 6px 36px;background:#fff;border:1px solid var(--blush2);border-radius:999px;color:var(--ink);font:600 15px var(--sans);outline:0}
+.search input:focus{border-color:var(--rasp)}
+input::placeholder{color:#2b151199}
+.search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:15px;height:15px;stroke:var(--rasp);fill:none;stroke-width:2}
+.sortsel{display:none;min-height:42px;padding:0 12px;border-radius:999px;border:1px solid var(--blush2);background:#fff;color:var(--ink);font:600 14px var(--sans);outline:0}
+.close{width:42px;height:42px;border-radius:50%;border:0;background:var(--cocoa);color:var(--blush);font-size:16px;cursor:pointer}
+.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;max-width:1100px;margin:10px auto 0;padding:2px 0 12px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--blush2);background:transparent;color:var(--ink);font:700 14px var(--sans);cursor:pointer;transition:background .2s,color .2s}
+.tab.active{background:var(--cocoa);border-color:var(--cocoa);color:var(--blush)}
+.tab .n{opacity:.6;margin-left:6px;font-weight:600}
+
+#scroller{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px 16px calc(120px + var(--sb));scroll-behavior:smooth}
+#list{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+.tray{border-radius:28px;background:var(--cocoa);color:var(--blush);padding:22px 16px 18px;box-shadow:inset 0 0 0 2px var(--cocoa2),0 14px 30px -18px rgba(58,29,23,.8)}
+.tray header{padding:0 6px 16px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tray h2{margin:0;font:400 clamp(24px,5.5vw,36px)/1.1 var(--serif)}
+.tray header span{font:italic 400 17px var(--serif);color:var(--foil)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr);gap:16px}}
+.cell{position:relative;border-radius:22px;background:var(--cocoa2);padding:12px 10px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:inset 0 3px 8px rgba(0,0,0,.35)}
+.disc{width:100%;aspect-ratio:1;border:0;padding:0;border-radius:50%;background:var(--blush2) center/cover;overflow:hidden;cursor:pointer;box-shadow:0 0 0 3px var(--foil),0 8px 14px rgba(0,0,0,.4);transition:transform .35s cubic-bezier(.2,.9,.2,1)}
+.disc:hover{transform:scale(1.04) rotate(-2deg)}
+.disc img{width:100%;height:100%;object-fit:cover;display:block}
+.nm{margin:0;text-align:center;font:400 17px/1.2 var(--serif);text-transform:capitalize;min-height:2.4em;display:flex;align-items:center}
+.add{min-height:40px;width:100%;border-radius:999px;border:1px solid var(--foil);background:transparent;color:var(--foil);font:700 14px var(--sans);cursor:pointer;transition:background .2s,color .2s}
+.add.on{background:var(--pist);border-color:var(--pist);color:var(--cocoa)}
+.add:active{transform:scale(.97)}
+.empty{padding:50px 20px;text-align:center;font:italic 400 22px var(--serif);color:var(--rasp)}
+.empty small{display:block;margin-top:6px;font:600 15px var(--sans);font-style:normal;color:var(--ink)}
+.end{text-align:center;padding:6px 0 0;font:600 15px var(--sans)}
+.end a{color:var(--rasp);font-weight:700}
+
+/* box bar */
+#boxBar{position:absolute;left:12px;right:12px;bottom:max(12px,var(--sb));z-index:10;max-width:620px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;border-radius:999px;background:var(--rasp);color:#fff;box-shadow:0 12px 30px rgba(58,29,23,.5);transform:translateY(160%);transition:transform .45s cubic-bezier(.2,.9,.2,1)}
+#boxBar.show{transform:none}
+#boxInfo{flex:1;min-width:0;line-height:1.25}
+#boxInfo b{display:block;font:400 19px var(--serif)}
+#boxInfo small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85;font-weight:600;font-size:13px}
+#boxClear{flex:none;border:0;background:transparent;color:#fff;font:600 13px var(--sans);text-decoration:underline;cursor:pointer;min-height:44px}
+#boxSend{flex:none;min-height:46px;padding:0 20px;border-radius:999px;border:0;background:var(--blush);color:var(--rasp);font:700 15px var(--sans);cursor:pointer}
+
+/* product modal */
+#productModal{position:fixed;inset:0;z-index:3000;display:flex;align-items:flex-end;justify-content:center;background:rgba(30,12,9,.75);opacity:0;pointer-events:none;transition:opacity .35s}
+#productModal.show{opacity:1;pointer-events:auto}
+.mc{position:relative;width:100%;max-width:880px;max-height:94dvh;overflow-y:auto;display:flex;flex-direction:column;background:var(--blush);color:var(--ink);border-radius:28px 28px 0 0;transform:translateY(100%);transition:transform .55s cubic-bezier(.2,.9,.2,1)}
+#productModal.show .mc{transform:none}
+.mi{flex:none;padding:28px 28px 8px;background:var(--cocoa);display:grid;place-items:center}
+.mi img{width:min(62vw,300px);aspect-ratio:1;object-fit:cover;border-radius:50%;background:var(--blush2);box-shadow:0 0 0 5px var(--foil),0 0 0 14px var(--cocoa2),0 24px 40px rgba(0,0,0,.5)}
+.mf{padding:26px 24px calc(26px + var(--sb));display:flex;flex-direction:column;gap:12px;text-align:center;align-items:center}
+.mf .c{font:italic 400 18px var(--serif);color:var(--rasp)}
+.mf h2{margin:0;font:400 clamp(28px,6vw,40px)/1.1 var(--serif);text-transform:capitalize}
+.mf p{margin:0;max-width:380px;font:500 16px/1.6 var(--sans)}
+.ma{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%;margin-top:8px}
+.btn{display:inline-grid;place-items:center;min-height:50px;padding:0 24px;border-radius:999px;border:2px solid var(--cocoa);background:transparent;color:var(--cocoa);font:700 15px var(--sans);cursor:pointer;text-decoration:none;flex:1 1 160px}
+.btn.solid{background:var(--rasp);border-color:var(--rasp);color:#fff}
+.btn.pist{background:var(--pist);border-color:var(--pist)}
+.mx{position:absolute;top:12px;right:12px;z-index:3;width:44px;height:44px;border-radius:50%;border:0;background:var(--blush);color:var(--cocoa);font-size:16px;cursor:pointer}
+@media(min-width:768px){
+ .sortsel{display:block}
+ #productModal{align-items:center;padding:20px}
+ .mc{flex-direction:row;border-radius:28px;min-height:480px}
+ .mi{flex:1 1 46%;padding:30px}.mf{flex:1 1 54%;padding:40px;justify-content:center}}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01s!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+<div id="blackCurtain"><div class="mono">C</div><div id="loader">Preparing your experience<span>Camera &amp; AR</span></div></div>
+<div id="brandMark">Choco·AI</div>
+<div id="scanHint"></div><div id="scanHintText">Show your drive card</div>
+<button class="pill" id="openCatalogBtn">Open the gift box</button>
+<div class="video-panel"><button class="pill" id="toggleButton">▶ Play Video</button></div>
+
+<div id="catalogStage"><div id="catalogSheet">
+  <div class="top">
+    <div class="bar">
+      <div class="logo">Choco·AI</div>
+      <div class="sp"></div>
+      <div class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg><input type="search" id="searchInput" placeholder="Search chocolates" autocomplete="off" aria-label="Search chocolates"></div>
+      <select class="sortsel" id="sortSelect" aria-label="Sort"><option value="default">Featured</option><option value="az">A – Z</option><option value="za">Z – A</option></select>
+      <button class="close" id="closeCatalogBtn" aria-label="Close catalog">✕</button>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Collections"></nav>
+  </div>
+  <div id="scroller"><div id="list"></div></div>
+  <div id="boxBar"><div id="boxInfo"><b id="boxCount"></b><small id="boxNames"></small></div><button id="boxClear">Clear</button><button id="boxSend">Send order</button></div>
+</div></div>
+
+<div id="productModal" aria-hidden="true">
+  <div class="mc" role="dialog" aria-modal="true" aria-labelledby="modalName">
+    <button class="mx" id="modalClose" aria-label="Close">✕</button>
+    <div class="mi"><img id="modalImg" alt=""></div>
+    <div class="mf">
+      <div class="c" id="modalCat"></div><h2 id="modalName"></h2>
+      <p>Handcrafted in our kitchen. Add it to your box with other favourites, or order it on its own. Call us for gift packing, availability and prices.</p>
+      <div class="ma"><button class="btn pist" id="modalAdd">Add to my box</button><button class="btn solid" id="modalEnquire">Order this on WhatsApp</button><a class="btn" id="modalCall" href="tel:+917019743880">Call the store</a></div>
+    </div>
+  </div>
+</div>
+
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets><video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video></a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE"; // restrict this key to your website (HTTP referrers) in Google Cloud Console
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir":"1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH","classic-homemade":"1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet":"1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp","nuts-dry-fruit":"1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt","premium-luxury":"1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"};
+const CATEGORY_LABELS = {
+  "gift-souvenir":"Chocolate Gift & Souvenir Collection","classic-homemade":"Classic Homemade Chocolates","flavoured-gourmet":"Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit":"Nuts & Dry Fruit Chocolates","premium-luxury":"Premium & Luxury Chocolates"};
+const TAB_NAMES = {"gift-souvenir":"Gifts","classic-homemade":"Classic","flavoured-gourmet":"Flavoured","nuts-dry-fruit":"Nuts","premium-luxury":"Premium"};
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({ id: f.id, name: cleanName(f.name), category: slug, categoryLabel: CATEGORY_LABELS[slug] || slug,
+        img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w600`, imgLarge: `https://drive.google.com/thumbnail?id=${f.id}&sz=w1200` }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items; LOADED = true; return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() { const f = document.querySelector("#rawCameraFeed"); if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; } if (f) f.srcObject = null; }
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed"); rawStarting = true;
+  try {
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch (e) { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); } finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), curtain = $("#blackCurtain"), sceneEl = $("a-scene");
+  const sheet = $("#catalogSheet"), scroller = $("#scroller"), listEl = $("#list"), tabsEl = $("#tabs");
+  const search = $("#searchInput"), modal = $("#productModal"), boxBar = $("#boxBar");
+  let isPlaying = false, transitioning = false, loadedId = null, term = "", sortMode = "default", current = null;
+  const box = new Map(); // id -> item
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight; if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar > 1) { const rx = 1 / ar; videoPlane.setAttribute("material", `repeat: ${rx} 1; offset: ${(1 - rx) / 2} 0`); }
+    else videoPlane.setAttribute("material", `repeat: 1 ${ar}; offset: 0 ${(1 - ar) / 2}`);
+  });
+
+  /* ================= THE GIFT BOX ================= */
+  function getItems() {
+    let l = [...CATALOG_ITEMS];
+    if (term) { const q = term.toLowerCase(); l = l.filter(i => i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q)); }
+    if (sortMode === "az") l.sort((a, b) => a.name.localeCompare(b.name));
+    if (sortMode === "za") l.sort((a, b) => b.name.localeCompare(a.name));
+    return l;
+  }
+  function build() {
+    const items = getItems(); let html = "", tabs = "";
+    Object.keys(CATEGORY_LABELS).forEach(slug => {
+      const l = items.filter(i => i.category === slug); if (!l.length) return;
+      tabs += `<button class="tab" data-go="${slug}">${TAB_NAMES[slug]}<span class="n">${l.length}</span></button>`;
+      html += `<section class="tray" id="sec-${slug}" data-sec="${slug}"><header><h2>${esc(CATEGORY_LABELS[slug])}</h2><span>${l.length} chocolate${l.length === 1 ? "" : "s"}</span></header><div class="grid">` +
+        l.map(it => `<div class="cell"><button class="disc" data-open="${it.id}" aria-label="View ${esc(it.name)}"><img src="${it.img}" alt="${esc(it.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button><p class="nm">${esc(it.name)}</p><button class="add${box.has(it.id) ? " on" : ""}" data-add="${it.id}">${box.has(it.id) ? "In my box ✓" : "Add to box"}</button></div>`).join("") + `</div></section>`;
+    });
+    if (!LOADED) html = `<div class="empty">Unwrapping the chocolates…</div>`;
+    else if (!items.length) html = `<div class="empty">Nothing in the box matches “${esc(term)}”<small>Try a shorter name, or clear the search.</small></div>`;
+    else html += `<p class="end">Gift boxes and custom orders: <a href="tel:${STORE_PHONE}">call the store</a></p>`;
+    listEl.innerHTML = html; tabsEl.innerHTML = tabs; spy();
+  }
+  function spy() {
+    const secs = [...listEl.querySelectorAll(".tray")]; if (!secs.length) return;
+    let act = secs[0].dataset.sec; const y = scroller.scrollTop + 140;
+    secs.forEach(s => { if (s.offsetTop <= y) act = s.dataset.sec; });
+    tabsEl.querySelectorAll(".tab").forEach(t => { const on = t.dataset.go === act; if (on !== t.classList.contains("active")) { t.classList.toggle("active", on); if (on) t.scrollIntoView({ inline: "center", block: "nearest" }); } });
+  }
+  let spyT = 0; scroller.addEventListener("scroll", () => { cancelAnimationFrame(spyT); spyT = requestAnimationFrame(spy); }, { passive: true });
+  tabsEl.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return; const s = $("#sec-" + b.dataset.go); if (s) scroller.scrollTo({ top: s.offsetTop - 12 }); });
+
+  function syncBox() {
+    const n = box.size; boxBar.classList.toggle("show", n > 0);
+    $("#boxCount").textContent = n === 1 ? "1 chocolate in your box" : `${n} chocolates in your box`;
+    $("#boxNames").textContent = [...box.values()].map(i => i.name).join(", ");
+    document.querySelectorAll("[data-add]").forEach(b => { const on = box.has(b.dataset.add); b.classList.toggle("on", on); b.textContent = on ? "In my box ✓" : "Add to box"; });
+    $("#modalAdd").textContent = current && box.has(current.id) ? "In my box ✓ (tap to remove)" : "Add to my box";
+  }
+  function toggleBox(id) { const it = CATALOG_ITEMS.find(i => i.id === id); if (!it) return; box.has(id) ? box.delete(id) : box.set(id, it); syncBox(); if (navigator.vibrate) navigator.vibrate(8); }
+  function sendBox() {
+    if (!box.size) return;
+    const lines = [...box.values()].map((it, i) => `${i + 1}. ${it.name} (${it.categoryLabel})\n   https://drive.google.com/file/d/${it.id}/view`);
+    const msg = `Hello, I would like to order these chocolates from Choco·AI:\n\n${lines.join("\n")}\n\nPlease confirm availability and price.`;
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  }
+  function orderOne(it) {
+    const msg = `Hello, I would like to order "${it.name}" (${it.categoryLabel}).\nPhoto: https://drive.google.com/file/d/${it.id}/view`;
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  }
+  listEl.addEventListener("click", e => {
+    const a = e.target.closest("[data-add]"); if (a) return toggleBox(a.dataset.add);
+    const o = e.target.closest("[data-open]"); if (o) { const it = CATALOG_ITEMS.find(i => i.id === o.dataset.open); if (it) openProduct(it); }
+  });
+  $("#boxSend").addEventListener("click", sendBox);
+  $("#boxClear").addEventListener("click", () => { box.clear(); syncBox(); });
+
+  search.addEventListener("input", e => { term = e.target.value.trim(); scroller.scrollTop = 0; build(); });
+  $("#sortSelect").addEventListener("change", e => { sortMode = e.target.value; scroller.scrollTop = 0; build(); });
+
+  /* ================= Product modal ================= */
+  function openProduct(item) {
+    current = item; $("#modalImg").src = item.imgLarge; $("#modalImg").alt = item.name;
+    $("#modalName").textContent = item.name; $("#modalCat").textContent = item.categoryLabel; syncBox();
+    modal.classList.add("show"); modal.setAttribute("aria-hidden", "false");
+  }
+  function closeProduct() { modal.classList.remove("show"); modal.setAttribute("aria-hidden", "true"); }
+  $("#modalClose").addEventListener("click", closeProduct);
+  modal.addEventListener("click", e => { if (e.target === modal) closeProduct(); });
+  $("#modalAdd").addEventListener("click", () => { if (current) toggleBox(current.id); });
+  $("#modalEnquire").addEventListener("click", () => { if (current) orderOne(current); });
+  $("#modalCall").setAttribute("href", "tel:" + STORE_PHONE);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { if (modal.classList.contains("show")) closeProduct(); else if (sheet.classList.contains("open")) closeCatalog(); } });
+
+  build(); await fetchDriveCatalog(); build();
+
+  /* ================= AR camera pause/resume ================= */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed(); if (arBusy || !arRunning) return;
+    const ar = getAr(); if (!ar || !ar.video) return; arBusy = true;
+    try { ar.stop(); document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); }); arRunning = false; }
+    catch (e) { console.warn("Could not stop AR camera:", e); } arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return; const ar = getAr(); if (!ar) return; arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); } arBusy = false; startRawCameraFeed();
+  }
+  function openCatalog() {
+    if (transitioning) return; transitioning = true;
+    if (!videoEl.paused) videoEl.pause(); isPlaying = false; toggleButton.textContent = "▶ Play Video";
+    document.body.classList.add("catalog-open"); sheet.classList.add("open"); scroller.scrollTop = 0; spy(); pauseCamera(); if (navigator.vibrate) navigator.vibrate(12);
+    setTimeout(() => { transitioning = false; }, 700);
+  }
+  function closeCatalog() {
+    if (transitioning || !sheet.classList.contains("open")) return; transitioning = true; closeProduct();
+    sheet.classList.remove("open"); document.body.classList.remove("catalog-open"); resumeCamera(); setTimeout(() => { transitioning = false; }, 700);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog); $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Curtain */
+  let curtainGone = false;
+  function dismissCurtain() { if (curtainGone) return; curtainGone = true; curtain.style.opacity = "0"; setTimeout(() => { curtain.style.display = "none"; clearInterval(uiKiller); }, 800); }
+  sceneEl.addEventListener("arReady", dismissCurtain);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissCurtain(); });
+  const watcher = setInterval(() => { const f = document.querySelector("video.mindar-camera, video[autoplay]"); if (f && f.readyState >= 2 && !f.paused) { dismissCurtain(); clearInterval(watcher); } }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissCurtain(); }, 6000);
+
+  /* Target found / lost */
+  const showPlane = on => { target.object3D.visible = on; target.setAttribute("visible", String(on)); if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); } };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    if (!loadedId) { const id = await getLatestVideoId(); if (id) { loadedId = id; videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`; videoEl.load(); } }
+    isPlaying = false; toggleButton.textContent = "▶ Play Video"; showPlane(true);
+  });
+  target.addEventListener("targetLost", () => { document.body.classList.remove("found"); closeCatalog(); if (!videoEl.paused) videoEl.pause(); showPlane(false); isPlaying = false; toggleButton.textContent = "▶ Play Video"; });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) { videoEl.muted = false; await videoEl.play(); toggleButton.textContent = "⏸ Pause Video"; isPlaying = true; showPlane(true); }
+      else { videoEl.pause(); toggleButton.textContent = "▶ Play Video"; isPlaying = false; }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
