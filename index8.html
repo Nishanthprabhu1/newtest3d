@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1b0f0c">
+<title>Choco·AI | The Showcase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Instrument+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{--deep:#1b0f0c;--cream:#fff4e4;--gold:#e8c27a;--display:'Syne',system-ui,sans-serif;--sans:'Instrument Sans',system-ui,sans-serif;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--cream);font:500 16px/1.5 var(--sans);-webkit-tap-highlight-color:transparent}
+button{font-family:inherit}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.catalog-open a-scene,body.catalog-open #rawCameraFeed{filter:brightness(.2) blur(12px);pointer-events:none;transition:filter .6s}
+
+/* ---------- Loader & AR layer ---------- */
+#blackCurtain{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:var(--deep);transition:opacity .8s;pointer-events:none}
+.mono{font:800 64px/1 var(--display);color:var(--gold);animation:pulse 1.8s ease-in-out infinite}
+#loader{font:600 15px var(--sans);text-align:center;color:var(--cream)}
+#loader span{display:block;margin-top:4px;opacity:.65}
+@keyframes pulse{50%{opacity:.35}}
+#brandMark{position:fixed;top:max(18px,var(--st));left:50%;transform:translateX(-50%);z-index:500;font:800 20px var(--display);color:var(--cream);pointer-events:none;transition:opacity .4s}
+#scanHint{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:400;width:min(66vw,270px);aspect-ratio:4/5;pointer-events:none;transition:opacity .4s;border:3px solid var(--gold);border-radius:999px 999px 18px 18px;animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{transform:translate(-50%,-50%) scale(1.04);opacity:.55}}
+#scanHintText{position:fixed;top:calc(50% + min(41vw,170px) + 18px);left:0;right:0;z-index:400;text-align:center;font:700 17px var(--sans);pointer-events:none;transition:opacity .4s}
+body.found #scanHint,body.found #scanHintText,body.found #brandMark{opacity:0}
+.pill{min-height:50px;padding:0 26px;border:0;border-radius:14px;background:var(--gold);color:var(--deep);font:700 15px var(--sans);cursor:pointer;transition:transform .2s}
+.pill:active{transform:scale(.96)}
+#openCatalogBtn{position:fixed;bottom:max(26px,var(--sb));left:20px;z-index:1000}
+body.catalog-open #openCatalogBtn{opacity:0;pointer-events:none}
+.video-panel{position:fixed;bottom:max(26px,var(--sb));right:20px;z-index:100;opacity:0;transform:translateY(14px);transition:.5s;pointer-events:none}
+body.found .video-panel{opacity:1;transform:none;pointer-events:auto}body.catalog-open .video-panel{opacity:0;pointer-events:none}
+
+/* ---------- The showcase ---------- */
+#catalogStage{position:fixed;inset:0;z-index:2000;pointer-events:none;overflow:hidden}
+#catalogSheet{position:absolute;inset:0;background:var(--deep);clip-path:circle(0% at 12% 94%);visibility:hidden;transition:clip-path .8s cubic-bezier(.7,0,.2,1),visibility .8s}
+#catalogSheet.open{clip-path:circle(150% at 12% 94%);visibility:visible;pointer-events:auto}
+#scroller{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;outline:0}
+#scroller::-webkit-scrollbar{display:none}
+.slide{position:relative;height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:var(--c);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(130px + var(--st)) 22px calc(112px + var(--sb));text-align:center}
+.prod:before{content:"";position:absolute;inset:-40px;background:var(--bg) center/cover;filter:blur(34px) saturate(1.2);opacity:.38}
+.prod:after{content:"";position:absolute;inset:0;background:linear-gradient(var(--c) 0,transparent 28%,transparent 55%,var(--c) 100%);opacity:.85}
+.slide>*{position:relative;z-index:1}
+.arch{height:min(46dvh,430px);max-height:calc(100dvh - 380px);min-height:150px;aspect-ratio:4/5;border-radius:999px 999px 22px 22px;overflow:hidden;background:#0003 center/cover;border:3px solid var(--cream);box-shadow:0 28px 50px -18px #000c;cursor:pointer;padding:0}
+.arch img{width:100%;height:100%;object-fit:cover;display:block}
+.cat{margin:20px 0 0;font:600 15px var(--sans);color:var(--gold)}
+.prod h2{margin:4px 0 0;font:800 clamp(30px,8.5vw,64px)/1.02 var(--display);text-transform:capitalize;max-width:min(92vw,900px);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.acts{position:absolute!important;left:0;right:0;bottom:max(20px,var(--sb));display:flex;gap:10px;justify-content:center;padding:0 18px}
+.a{flex:1 1 0;max-width:230px;min-height:54px;border-radius:14px;border:2px solid var(--cream);background:transparent;color:var(--cream);font:700 15px var(--sans);cursor:pointer;transition:background .2s,color .2s}
+.a.ord{background:var(--cream);color:var(--deep)}
+.a.add.on{background:var(--gold);border-color:var(--gold);color:var(--deep)}
+.a:active{transform:scale(.97)}
+/* title cards */
+.cover h1,.intro h2{margin:0;font:800 clamp(44px,13vw,128px)/.92 var(--display);letter-spacing:-.02em;max-width:94vw;overflow-wrap:anywhere}
+.cover p,.intro p{margin:18px 0 0;font:600 18px var(--sans);max-width:380px;opacity:.9}
+.cover .go,.intro .go{margin-top:30px;font:700 15px var(--sans);color:var(--gold);animation:up 1.6s ease-in-out infinite}
+@keyframes up{50%{transform:translateY(-9px)}}
+.intro .big{font:800 clamp(90px,34vw,300px)/.8 var(--display);color:var(--cream);opacity:.14;position:absolute;right:-2vw;bottom:calc(112px + var(--sb));z-index:0;pointer-events:none}
+.end a{display:inline-grid;place-items:center;min-height:54px;padding:0 30px;border-radius:14px;background:var(--gold);color:var(--deep);font:700 16px var(--sans);text-decoration:none;margin-top:22px}
+.end button{margin-top:14px;background:none;border:0;color:var(--cream);font:700 15px var(--sans);text-decoration:underline;cursor:pointer;min-height:44px}
+.none{font:800 clamp(30px,8vw,56px)/1.05 var(--display)}
+.none small{display:block;margin-top:12px;font:500 17px var(--sans);opacity:.8}
+
+/* header + counter */
+.hd{position:absolute;top:0;left:0;right:0;z-index:20;padding:calc(10px + var(--st)) 14px 0;pointer-events:none;background:linear-gradient(#0009,transparent)}
+.hd>*{pointer-events:auto}
+.row{display:flex;align-items:center;gap:8px;max-width:1100px;margin:0 auto}
+.logo{font:800 21px var(--display);color:var(--cream)}
+.sp{flex:1}
+.ic{width:44px;height:44px;border-radius:50%;border:0;background:#0006;color:var(--cream);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)}
+.ic svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+#boxBtn{display:none;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--gold);color:var(--deep);font:700 14px var(--sans);cursor:pointer}
+#boxBtn.show{display:block}
+#sbar{max-width:1100px;margin:8px auto 0;display:none}
+#sbar.show{display:block}
+#searchInput{width:100%;min-height:46px;padding:0 16px;border-radius:14px;border:2px solid var(--gold);background:#000a;color:var(--cream);font:600 16px var(--sans);outline:0}
+#searchInput::placeholder{color:#fff4e499}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;max-width:1100px;margin:8px auto 0;padding-bottom:4px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:38px;padding:0 15px;border-radius:999px;border:2px solid #fff6;background:#0005;color:var(--cream);font:700 13px var(--sans);cursor:pointer;backdrop-filter:blur(8px);transition:background .25s,color .25s}
+.chip.active{background:var(--cream);border-color:var(--cream);color:var(--deep)}
+#counter{position:absolute;right:16px;bottom:calc(86px + var(--sb));z-index:20;font:800 14px var(--display);color:var(--cream);opacity:.85;pointer-events:none;display:none;text-shadow:0 1px 6px #000a}
+#counter.show{display:block}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+@media(min-width:900px){.arch{height:min(52dvh,500px)}.cat{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+<div id="blackCurtain"><div class="mono">C</div><div id="loader">Preparing your experience<span>Camera &amp; AR</span></div></div>
+<div id="brandMark">Choco·AI</div>
+<div id="scanHint"></div><div id="scanHintText">Show your drive card</div>
+<button class="pill" id="openCatalogBtn">See the chocolates</button>
+<div class="video-panel"><button class="pill" id="toggleButton">▶ Play Video</button></div>
+
+<div id="catalogStage"><div id="catalogSheet">
+  <div id="scroller" tabindex="-1"></div>
+  <div class="hd">
+    <div class="row">
+      <div class="logo">Choco·AI</div><div class="sp"></div>
+      <button id="boxBtn">Send box</button>
+      <button class="ic" id="searchBtn" aria-label="Search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg></button>
+      <button class="ic" id="closeCatalogBtn" aria-label="Close catalog"><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
+    </div>
+    <div id="sbar"><input type="search" id="searchInput" placeholder="Search chocolates" autocomplete="off" aria-label="Search chocolates"></div>
+    <nav class="chips" id="chips" aria-label="Collections"></nav>
+  </div>
+  <div id="counter"></div>
+</div></div>
+
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets><video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video></a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE"; // restrict this key to your website (HTTP referrers) in Google Cloud Console
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir":"1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH","classic-homemade":"1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet":"1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp","nuts-dry-fruit":"1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt","premium-luxury":"1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"};
+const CATEGORY_LABELS = {
+  "gift-souvenir":"Chocolate Gift & Souvenir Collection","classic-homemade":"Classic Homemade Chocolates","flavoured-gourmet":"Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit":"Nuts & Dry Fruit Chocolates","premium-luxury":"Premium & Luxury Chocolates"};
+/* c = full-screen colour of the collection, tab = short chip name */
+const THEMES = {
+  "all":{c:"#1b0f0c",tab:"Start"},
+  "gift-souvenir":{c:"#a82257",tab:"Gifts"},
+  "classic-homemade":{c:"#5e2f16",tab:"Classic"},
+  "flavoured-gourmet":{c:"#1f6b45",tab:"Flavoured"},
+  "nuts-dry-fruit":{c:"#7d4f0a",tab:"Nuts"},
+  "premium-luxury":{c:"#12090a",tab:"Premium"}};
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({ id: f.id, name: cleanName(f.name), category: slug, categoryLabel: CATEGORY_LABELS[slug] || slug,
+        img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w900` }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items; LOADED = true; return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() { const f = document.querySelector("#rawCameraFeed"); if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; } if (f) f.srcObject = null; }
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed"); rawStarting = true;
+  try {
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch (e) { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); } finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), curtain = $("#blackCurtain"), sceneEl = $("a-scene");
+  const sheet = $("#catalogSheet"), scroller = $("#scroller"), chipsEl = $("#chips"), counter = $("#counter");
+  const search = $("#searchInput"), sbar = $("#sbar"), boxBtn = $("#boxBtn");
+  let isPlaying = false, transitioning = false, loadedId = null, term = "", io = null;
+  const box = new Map(); // id -> item
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight; if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar > 1) { const rx = 1 / ar; videoPlane.setAttribute("material", `repeat: ${rx} 1; offset: ${(1 - rx) / 2} 0`); }
+    else videoPlane.setAttribute("material", `repeat: 1 ${ar}; offset: 0 ${(1 - ar) / 2}`);
+  });
+
+  /* ================= THE SHOWCASE ================= */
+  function getItems() {
+    let l = [...CATALOG_ITEMS];
+    if (term) { const q = term.toLowerCase(); l = l.filter(i => i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q)); }
+    return l;
+  }
+  const slideStyle = c => `style="--c:${c}"`;
+  function build() {
+    const items = getItems(), total = items.length; let html = "", chips = "", n = 0;
+    if (!term) html += `<section class="slide cover" data-cat="all" ${slideStyle(THEMES.all.c)}><h1>Choco·AI</h1><p>${LOADED ? total + " handmade chocolates, one at a time." : "Unwrapping the chocolates…"}</p><div class="go">Swipe up ↑</div></section>`;
+    Object.keys(CATEGORY_LABELS).forEach(slug => {
+      const l = items.filter(i => i.category === slug); if (!l.length) return;
+      const t = THEMES[slug];
+      chips += `<button class="chip" data-cat="${slug}">${t.tab}</button>`;
+      html += `<section class="slide intro" data-cat="${slug}" ${slideStyle(t.c)}><h2>${esc(CATEGORY_LABELS[slug])}</h2><p>${l.length} chocolate${l.length === 1 ? "" : "s"} in this collection</p><div class="go">Swipe up ↑</div><div class="big">${l.length}</div></section>`;
+      l.forEach(it => {
+        n++;
+        html += `<section class="slide prod" data-cat="${slug}" data-n="${n}" style="--c:${t.c};--bg:url('${it.img}')">` +
+          `<button class="arch" data-view="${it.id}" aria-label="Enlarge ${esc(it.name)}"><img src="${it.img}" alt="${esc(it.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>` +
+          `<p class="cat">${esc(it.categoryLabel)}</p><h2>${esc(it.name)}</h2>` +
+          `<div class="acts"><button class="a add${box.has(it.id) ? " on" : ""}" data-add="${it.id}">${box.has(it.id) ? "In my box ✓" : "Add to box"}</button><button class="a ord" data-order="${it.id}">Order now</button></div></section>`;
+      });
+    });
+    if (LOADED && !total) html = `<section class="slide none-s" ${slideStyle(THEMES.all.c)}><div class="none">Nothing matches “${esc(term)}”<small>Try a shorter name, or clear the search.</small></div></section>`;
+    else if (LOADED) html += `<section class="slide end" data-cat="all" ${slideStyle(THEMES.all.c)}><h2 class="none">That’s every chocolate</h2><p>Gift boxes and custom orders are made to request.</p><a href="tel:${STORE_PHONE}">Call the store</a><button data-top>Back to the start</button></section>`;
+    scroller.innerHTML = html; chipsEl.innerHTML = chips; counter.className = ""; counter.dataset.total = total;
+    observe(); scroller.scrollTop = 0;
+  }
+  function observe() {
+    if (io) io.disconnect();
+    io = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return; const s = e.target, cat = s.dataset.cat || "all";
+      chipsEl.querySelectorAll(".chip").forEach(c => { const on = c.dataset.cat === cat; if (on !== c.classList.contains("active")) { c.classList.toggle("active", on); if (on) c.scrollIntoView({ inline: "center", block: "nearest" }); } });
+      const nn = s.dataset.n; counter.classList.toggle("show", !!nn); if (nn) counter.textContent = `${String(nn).padStart(2, "0")} / ${String(counter.dataset.total).padStart(2, "0")}`;
+      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(s).getPropertyValue("--c") || "#1b0f0c";
+    }), { root: scroller, threshold: .6 });
+    scroller.querySelectorAll(".slide").forEach(s => io.observe(s));
+  }
+  chipsEl.addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; const s = scroller.querySelector(`.intro[data-cat="${b.dataset.cat}"]`); if (s) s.scrollIntoView({ behavior: "smooth" }); });
+
+  function syncBox() {
+    const n = box.size; boxBtn.classList.toggle("show", n > 0); boxBtn.textContent = `Send box (${n})`;
+    scroller.querySelectorAll("[data-add]").forEach(b => { const on = box.has(b.dataset.add); b.classList.toggle("on", on); b.textContent = on ? "In my box ✓" : "Add to box"; });
+  }
+  const find = id => CATALOG_ITEMS.find(i => i.id === id);
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  scroller.addEventListener("click", e => {
+    const a = e.target.closest("[data-add]"), o = e.target.closest("[data-order]"), v = e.target.closest("[data-view]");
+    if (a) { const it = find(a.dataset.add); if (it) { box.has(it.id) ? box.delete(it.id) : box.set(it.id, it); syncBox(); if (navigator.vibrate) navigator.vibrate(8); } }
+    else if (o) { const it = find(o.dataset.order); if (it) wa(`Hello, I would like to order "${it.name}" (${it.categoryLabel}).\nPhoto: https://drive.google.com/file/d/${it.id}/view`); }
+    else if (v) { window.open(`https://drive.google.com/file/d/${v.dataset.view}/view`, "_blank", "noopener"); }
+    else if (e.target.closest("[data-top]")) scroller.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  boxBtn.addEventListener("click", () => {
+    if (!box.size) return;
+    const lines = [...box.values()].map((it, i) => `${i + 1}. ${it.name} (${it.categoryLabel})\n   https://drive.google.com/file/d/${it.id}/view`);
+    wa(`Hello, I would like to order these chocolates from Choco·AI:\n\n${lines.join("\n")}\n\nPlease confirm availability and price.`);
+  });
+  $("#searchBtn").addEventListener("click", () => { sbar.classList.toggle("show"); if (sbar.classList.contains("show")) search.focus(); else if (term) { search.value = ""; term = ""; build(); } });
+  search.addEventListener("input", e => { term = e.target.value.trim(); build(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet.classList.contains("open")) closeCatalog(); });
+
+  build(); await fetchDriveCatalog(); build();
+
+  /* ================= AR camera pause/resume ================= */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed(); if (arBusy || !arRunning) return;
+    const ar = getAr(); if (!ar || !ar.video) return; arBusy = true;
+    try { ar.stop(); document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); }); arRunning = false; }
+    catch (e) { console.warn("Could not stop AR camera:", e); } arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return; const ar = getAr(); if (!ar) return; arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); } arBusy = false; startRawCameraFeed();
+  }
+  function openCatalog() {
+    if (transitioning) return; transitioning = true;
+    if (!videoEl.paused) videoEl.pause(); isPlaying = false; toggleButton.textContent = "▶ Play Video";
+    document.body.classList.add("catalog-open"); sheet.classList.add("open"); scroller.scrollTop = 0; pauseCamera(); if (navigator.vibrate) navigator.vibrate(12);
+    setTimeout(() => { transitioning = false; scroller.focus({ preventScroll: true }); }, 800);
+  }
+  function closeCatalog() {
+    if (transitioning || !sheet.classList.contains("open")) return; transitioning = true;
+    sheet.classList.remove("open"); document.body.classList.remove("catalog-open"); resumeCamera(); setTimeout(() => { transitioning = false; }, 800);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog); $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Curtain */
+  let curtainGone = false;
+  function dismissCurtain() { if (curtainGone) return; curtainGone = true; curtain.style.opacity = "0"; setTimeout(() => { curtain.style.display = "none"; clearInterval(uiKiller); }, 800); }
+  sceneEl.addEventListener("arReady", dismissCurtain);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissCurtain(); });
+  const watcher = setInterval(() => { const f = document.querySelector("video.mindar-camera, video[autoplay]"); if (f && f.readyState >= 2 && !f.paused) { dismissCurtain(); clearInterval(watcher); } }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissCurtain(); }, 6000);
+
+  /* Target found / lost */
+  const showPlane = on => { target.object3D.visible = on; target.setAttribute("visible", String(on)); if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); } };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    if (!loadedId) { const id = await getLatestVideoId(); if (id) { loadedId = id; videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`; videoEl.load(); } }
+    isPlaying = false; toggleButton.textContent = "▶ Play Video"; showPlane(true);
+  });
+  target.addEventListener("targetLost", () => { document.body.classList.remove("found"); closeCatalog(); if (!videoEl.paused) videoEl.pause(); showPlane(false); isPlaying = false; toggleButton.textContent = "▶ Play Video"; });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) { videoEl.muted = false; await videoEl.play(); toggleButton.textContent = "⏸ Pause Video"; isPlaying = true; showPlane(true); }
+      else { videoEl.pause(); toggleButton.textContent = "▶ Play Video"; isPlaying = false; }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
