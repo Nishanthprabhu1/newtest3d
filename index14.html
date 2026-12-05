@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#060606">
+<title>CHOCO·AI | The Tasting Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{
+  --bg:#060606;
+  --surface:#101012;
+  --surface2:#17171a;
+  --gold:#D4AF37;
+  --gold-soft:#f3dca0;
+  --gold-dim:rgba(212,175,55,.28);
+  --line:rgba(212,175,55,.18);
+  --text:#f6f1e6;
+  --muted:#a69e8f;
+  --disp:'Cinzel',Georgia,serif;
+  --sans:'DM Sans',system-ui,sans-serif;
+  --st:env(safe-area-inset-top,0px);
+  --sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:400 15px/1.45 var(--sans);user-select:none;-webkit-user-select:none}
+button,input{font-family:inherit}
+:focus-visible{outline:1.5px solid var(--gold);outline-offset:2px}
+
+/* Hide MindAR & A-Frame chrome */
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+
+/* Camera & AR layer */
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.vault-open a-scene,body.vault-open #rawCameraFeed{filter:brightness(.15) blur(14px);pointer-events:none;transition:filter .5s ease}
+
+/* ---------- Boot Screen (Vault Seal) ---------- */
+#bootOverlay{
+  position:fixed;inset:0;z-index:99999;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  transition:opacity .7s ease,visibility .7s ease;
+}
+#bootOverlay.done{opacity:0;visibility:hidden;pointer-events:none}
+.seal{
+  width:84px;height:84px;border:1px solid var(--gold);transform:rotate(45deg);
+  display:grid;place-items:center;position:relative;
+}
+.seal::after{
+  content:"";position:absolute;inset:6px;border:1px solid var(--gold-dim);
+  animation:pulseSeal 2.2s ease-in-out infinite;
+}
+.seal span{transform:rotate(-45deg);font:600 28px/1 var(--disp);color:var(--gold);letter-spacing:.08em}
+@keyframes pulseSeal{50%{inset:12px;opacity:.4}}
+.boot-title{font:600 18px/1 var(--disp);letter-spacing:.28em;color:var(--text)}
+.boot-sub{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);opacity:.8}
+
+/* ---------- Precision AR HUD ---------- */
+#arHud{
+  position:fixed;inset:0;z-index:500;pointer-events:none;
+  transition:opacity .4s ease;
+}
+body.vault-open #arHud{opacity:0;pointer-events:none}
+
+.hud-top{
+  position:absolute;top:max(14px,var(--st));left:16px;right:16px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.brand-chip{
+  display:flex;align-items:center;gap:10px;padding:8px 14px;
+  background:rgba(6,6,6,.72);border:1px solid var(--line);backdrop-filter:blur(12px);
+}
+.brand-chip strong{font:600 14px/1 var(--disp);letter-spacing:.2em;color:var(--gold)}
+.status-pill{
+  display:flex;align-items:center;gap:8px;padding:8px 12px;
+  background:rgba(6,6,6,.72);border:1px solid var(--line);backdrop-filter:blur(12px);
+  font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold);animation:blink 1.6s infinite}
+body.found .status-pill{border-color:var(--gold);color:var(--gold-soft)}
+body.found .status-dot{background:#52e596;box-shadow:0 0 10px #52e596;animation:none}
+@keyframes blink{50%{opacity:.25}}
+
+/* Corner-Bracket Viewfinder */
+#reticle{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(72vw,290px);aspect-ratio:4/3;transition:opacity .35s ease,transform .35s ease;
+}
+body.found #reticle{opacity:0;transform:translate(-50%,-50%) scale(1.08)}
+.corner{position:absolute;width:24px;height:24px;border-color:var(--gold);border-style:solid;border-width:0}
+.c-tl{top:0;left:0;border-top-width:2px;border-left-width:2px}
+.c-tr{top:0;right:0;border-top-width:2px;border-right-width:2px}
+.c-bl{bottom:0;left:0;border-bottom-width:2px;border-left-width:2px}
+.c-br{bottom:0;right:0;border-bottom-width:2px;border-right-width:2px}
+.scan-beam{
+  position:absolute;left:10px;right:10px;height:1px;top:10%;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+  box-shadow:0 0 14px var(--gold);
+  animation:scanMove 2.8s ease-in-out infinite;
+}
+@keyframes scanMove{0%,100%{top:10%;opacity:.3}50%{top:88%;opacity:1}}
+.reticle-label{
+  position:absolute;left:0;right:0;bottom:-36px;text-align:center;
+  font:500 12px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;
+  color:var(--text);text-shadow:0 2px 10px #000;
+}
+
+/* Bottom AR Dock */
+.hud-dock{
+  position:absolute;bottom:max(22px,var(--sb));left:16px;right:16px;
+  display:flex;align-items:center;justify-content:center;gap:12px;pointer-events:auto;
+}
+.dock-btn{
+  height:50px;padding:0 22px;border:1px solid var(--gold);
+  background:rgba(10,10,12,.82);color:var(--text);backdrop-filter:blur(12px);
+  font:500 13px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+  display:inline-flex;align-items:center;gap:10px;cursor:pointer;
+  transition:background .25s,color .25s,transform .18s;
+}
+.dock-btn.primary{background:linear-gradient(135deg,#e5c465,#b88a28);color:#090806;border-color:transparent;font-weight:600}
+.dock-btn:active{transform:scale(.96)}
+#toggleButton{display:none}
+body.found #toggleButton{display:inline-flex}
+
+/* ---------- THE TASTING VAULT (Catalog Stage) ---------- */
+#vault{
+  position:fixed;inset:0;z-index:2000;background:var(--bg);
+  display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .45s ease,visibility .45s ease;
+}
+#vault.open{opacity:1;visibility:visible;pointer-events:auto}
+
+/* Vertical Split Shutter Reveal */
+.shutter{
+  position:absolute;left:0;right:0;height:50.5%;z-index:80;pointer-events:none;
+  background:#0a0a0c;transition:transform .85s cubic-bezier(.77,0,.18,1);
+}
+.shutter.top{top:0;border-bottom:1px solid var(--gold);transform:translateY(0)}
+.shutter.bot{bottom:0;border-top:1px solid var(--gold);transform:translateY(0)}
+#vault.open .shutter.top{transform:translateY(-102%);transition-delay:.12s}
+#vault.open .shutter.bot{transform:translateY(102%);transition-delay:.12s}
+
+/* Subtle architectural grid background */
+.vault-bg{
+  position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(circle at 50% 30%,rgba(212,175,55,.09),transparent 62%),
+    linear-gradient(rgba(212,175,55,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(212,175,55,.03) 1px,transparent 1px);
+  background-size:100% 100%,44px 44px,44px 44px;
+}
+
+/* Vault Header */
+.v-head{
+  position:relative;z-index:20;
+  padding:calc(12px + var(--st)) 16px 10px;
+  border-bottom:1px solid var(--line);
+  background:rgba(6,6,6,.86);backdrop-filter:blur(14px);
+}
+.v-bar{display:flex;align-items:center;gap:8px;max-width:1120px;margin:0 auto}
+.v-logo{font:600 17px/1 var(--disp);letter-spacing:.2em;color:var(--gold);white-space:nowrap}
+.v-space{flex:1}
+.v-search{
+  width:0;opacity:0;padding:0;height:38px;border:0;border-bottom:1px solid var(--gold);
+  background:transparent;color:var(--text);font-size:14px;outline:0;
+  transition:width .35s ease,opacity .25s ease,padding .35s ease;
+}
+.v-search.show{width:min(42vw,210px);opacity:1;padding:0 6px}
+.v-search::placeholder{color:var(--muted)}
+.ico-btn{
+  width:38px;height:38px;border:1px solid var(--line);background:var(--surface);color:var(--text);
+  display:grid;place-items:center;cursor:pointer;transition:border-color .2s,color .2s;
+}
+.ico-btn:hover,.ico-btn.active{border-color:var(--gold);color:var(--gold)}
+.ico-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+
+/* Category Filter Strip */
+.v-cats{
+  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+  max-width:1120px;margin:10px auto 0;padding-bottom:2px;
+}
+.v-cats::-webkit-scrollbar{display:none}
+.cat-pill{
+  flex:none;height:32px;padding:0 14px;border:1px solid var(--line);background:transparent;
+  color:var(--muted);font-size:12px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;
+  cursor:pointer;transition:all .25s;
+}
+.cat-pill.active{background:var(--gold);border-color:var(--gold);color:#080706;font-weight:600}
+
+/* Vault Body */
+.v-body{position:relative;z-index:10;flex:1;overflow:hidden;display:flex;flex-direction:column}
+
+/* ===== MODE 1: 3D PERSPECTIVE TASTING DECK ===== */
+#deckView{
+  flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  position:relative;overflow:hidden;touch-action:pan-y;padding:8px 0 96px;
+}
+#deckView.hidden{display:none}
+
+.stage-3d{
+  position:relative;width:100%;height:min(48vh,380px);
+  perspective:1100px;transform-style:preserve-3d;
+  display:flex;align-items:center;justify-content:center;cursor:grab;
+}
+.stage-3d:active{cursor:grabbing}
+
+.d-card{
+  position:absolute;width:min(66vw,270px);aspect-ratio:4/5;
+  background:var(--surface);border:1px solid var(--line);
+  overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.85);
+  transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .45s ease,border-color .3s;
+  will-change:transform,opacity;cursor:pointer;
+}
+.d-card.is-center{border-color:var(--gold);box-shadow:0 28px 70px rgba(0,0,0,.95),0 0 28px rgba(212,175,55,.16)}
+.d-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.d-card::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 65%,rgba(6,6,6,.75));
+}
+.d-card-badge{
+  position:absolute;top:10px;right:10px;z-index:3;
+  padding:4px 8px;background:rgba(6,6,6,.78);border:1px solid var(--gold);
+  font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);
+  display:none;
+}
+.d-card.in-box .d-card-badge{display:block}
+
+/* Placard below 3D Deck */
+.placard{
+  width:min(90vw,420px);margin-top:16px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:6px;z-index:15;
+}
+.p-meta{
+  display:flex;align-items:center;gap:10px;
+  font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);
+}
+.p-meta .sep{width:18px;height:1px;background:var(--gold-dim)}
+#pName{
+  margin:2px 0 4px;font:600 clamp(22px,5.5vw,30px)/1.15 var(--disp);
+  color:var(--text);text-transform:capitalize;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.p-actions{display:flex;align-items:center;gap:8px;margin-top:6px;width:100%;justify-content:center}
+.p-btn{
+  height:42px;padding:0 16px;border:1px solid var(--line);background:var(--surface);
+  color:var(--text);font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+.p-btn.gold{background:linear-gradient(135deg,#e5c465,#b88a28);border-color:transparent;color:#080706}
+.p-btn.added{border-color:var(--gold);color:var(--gold);background:rgba(212,175,55,.12)}
+.p-btn:active{transform:scale(.96)}
+
+/* Deck Nav Arrows (Desktop/Quick Tap) */
+.deck-nav{
+  position:absolute;top:40%;transform:translateY(-50%);z-index:25;
+  width:42px;height:42px;border:1px solid var(--line);background:rgba(6,6,6,.7);
+  color:var(--gold);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px);
+}
+.deck-nav.prev{left:12px}.deck-nav.next{right:12px}
+.deck-nav:hover{border-color:var(--gold);background:rgba(212,175,55,.14)}
+
+/* Progress Rail */
+.rail-wrap{width:min(70vw,240px);height:2px;background:rgba(255,255,255,.1);margin-top:14px;position:relative;overflow:hidden}
+#railFill{position:absolute;top:0;left:0;height:100%;background:var(--gold);transition:width .35s ease}
+
+/* ===== MODE 2: ARCHITECTURAL SPECIMEN GRID ===== */
+#gridView{
+  flex:1;overflow-y:auto;padding:16px 16px 110px;
+  display:none;scrollbar-width:thin;scrollbar-color:var(--gold-dim) transparent;
+}
+#gridView.show{display:block}
+.spec-grid{
+  max-width:1120px;margin:0 auto;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:12px;
+}
+.s-tile{
+  background:var(--surface);border:1px solid var(--line);overflow:hidden;
+  display:flex;flex-direction:column;cursor:pointer;transition:border-color .25s,transform .25s;
+}
+.s-tile:hover{border-color:var(--gold);transform:translateY(-2px)}
+.s-thumb{position:relative;width:100%;aspect-ratio:1/1.05;background:#121214;overflow:hidden}
+.s-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.s-add-mini{
+  position:absolute;bottom:8px;right:8px;width:32px;height:32px;
+  border:1px solid var(--gold);background:rgba(6,6,6,.82);color:var(--gold);
+  font-size:16px;line-height:1;display:grid;place-items:center;cursor:pointer;
+}
+.s-add-mini.on{background:var(--gold);color:#080706;font-weight:700}
+.s-info{padding:10px}
+.s-cat{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-name{font:500 14px/1.25 var(--sans);color:var(--text);text-transform:capitalize;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+.empty-state{
+  margin:auto;text-align:center;padding:32px 20px;
+}
+.empty-state h3{margin:0 0 6px;font:600 20px var(--disp);color:var(--gold)}
+.empty-state p{margin:0;color:var(--muted);font-size:13px}
+
+/* ---------- INTERACTIVE TASTING BOX TRAY (Bottom Dock) ---------- */
+#boxTray{
+  position:fixed;left:14px;right:14px;bottom:max(14px,var(--sb));z-index:2100;
+  max-width:560px;margin:0 auto;
+  background:rgba(16,16,18,.94);border:1px solid var(--gold);backdrop-filter:blur(14px);
+  padding:8px 10px 8px 12px;display:flex;align-items:center;gap:10px;
+  transform:translateY(140%);transition:transform .4s cubic-bezier(.2,.8,.2,1);
+  box-shadow:0 16px 40px rgba(0,0,0,.85);
+}
+#boxTray.show{transform:translateY(0)}
+.tray-avatars{display:flex;align-items:center}
+.tray-avatars img{
+  width:34px;height:34px;object-fit:cover;border:1px solid var(--gold);
+  margin-left:-10px;background:#000;
+}
+.tray-avatars img:first-child{margin-left:0}
+.tray-info{flex:1;min-width:0;cursor:pointer}
+.tray-info strong{display:block;font-size:13px;color:var(--text);letter-spacing:.04em}
+.tray-info span{font-size:11px;color:var(--gold);letter-spacing:.08em;text-transform:uppercase}
+.tray-send{
+  height:38px;padding:0 14px;border:0;background:linear-gradient(135deg,#e5c465,#b88a28);
+  color:#080706;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;
+}
+
+/* ---------- BOX DRAWER SHEET ---------- */
+#boxDrawer{
+  position:fixed;inset:0;z-index:3200;background:rgba(0,0,0,.78);backdrop-filter:blur(8px);
+  display:none;align-items:flex-end;justify-content:center;
+}
+#boxDrawer.open{display:flex}
+.drawer-panel{
+  width:100%;max-width:540px;max-height:80vh;background:var(--surface);
+  border-top:1px solid var(--gold);display:flex;flex-direction:column;
+  padding-bottom:var(--sb);animation:slideUp .32s ease;
+}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.drawer-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 18px;border-bottom:1px solid var(--line);
+}
+.drawer-head h3{margin:0;font:600 16px var(--disp);letter-spacing:.16em;color:var(--gold)}
+.drawer-list{overflow-y:auto;padding:10px 18px;flex:1;display:flex;flex-direction:column;gap:10px}
+.b-row{
+  display:flex;align-items:center;gap:12px;padding:8px;
+  background:var(--surface2);border:1px solid var(--line);
+}
+.b-row img{width:46px;height:46px;object-fit:cover;flex:none;border:1px solid var(--gold-dim)}
+.b-row-txt{flex:1;min-width:0}
+.b-row-txt strong{display:block;font-size:14px;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-row-txt small{font-size:11px;color:var(--gold)}
+.b-rem{background:none;border:1px solid var(--line);color:var(--muted);width:30px;height:30px;cursor:pointer}
+.b-rem:hover{border-color:var(--gold);color:var(--text)}
+.drawer-foot{padding:14px 18px;border-top:1px solid var(--line);display:flex;gap:10px}
+
+/* ---------- ARCHITECTURAL DETAIL DOSSIER ---------- */
+#detailModal{
+  position:fixed;inset:0;z-index:3000;background:rgba(4,4,5,.92);backdrop-filter:blur(12px);
+  display:none;align-items:center;justify-content:center;padding:calc(16px + var(--st)) 16px calc(16px + var(--sb));
+}
+#detailModal.open{display:flex}
+.dossier{
+  width:100%;max-width:820px;max-height:100%;overflow-y:auto;
+  background:var(--surface);border:1px solid var(--gold);position:relative;
+  display:grid;grid-template-columns:1fr;animation:slideUp .35s ease;
+}
+@media(min-width:720px){.dossier{grid-template-columns:1fr 1fr}}
+.dos-media{position:relative;background:#0a0a0c;aspect-ratio:4/4;overflow:hidden}
+.dos-media img{width:100%;height:100%;object-fit:cover;display:block}
+.dos-close{
+  position:absolute;top:12px;right:12px;z-index:5;width:38px;height:38px;
+  border:1px solid var(--gold);background:rgba(6,6,6,.82);color:var(--text);font-size:15px;cursor:pointer;
+}
+.dos-body{padding:24px 22px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.dos-tag{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+#dName{margin:0;font:600 clamp(24px,6vw,34px)/1.12 var(--disp);text-transform:capitalize;color:var(--text)}
+.dos-line{width:48px;height:1px;background:var(--gold)}
+.dos-copy{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+.dos-actions{display:flex;flex-direction:column;gap:9px;margin-top:8px}
+.dos-btn{
+  height:46px;border:1px solid var(--gold);background:transparent;color:var(--text);
+  font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+  display:grid;place-items:center;text-decoration:none;cursor:pointer;transition:all .2s;
+}
+.dos-btn.gold{background:linear-gradient(135deg,#e5c465,#b88a28);border-color:transparent;color:#080706}
+.dos-btn.on{background:rgba(212,175,55,.15);color:var(--gold)}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+
+<!-- Boot Seal -->
+<div id="bootOverlay">
+  <div class="seal"><span>C</span></div>
+  <div class="boot-title">CHOCO·AI</div>
+  <div class="boot-sub">Initializing Optical Vault</div>
+</div>
+
+<!-- Precision AR HUD -->
+<div id="arHud">
+  <div class="hud-top">
+    <div class="brand-chip"><strong>CHOCO·AI</strong></div>
+    <div class="status-pill"><span class="status-dot"></span><span id="statusText">Scanning</span></div>
+  </div>
+
+  <div id="reticle">
+    <span class="corner c-tl"></span><span class="corner c-tr"></span>
+    <span class="corner c-bl"></span><span class="corner c-br"></span>
+    <span class="scan-beam"></span>
+    <div class="reticle-label">Align Drive Card Within Frame</div>
+  </div>
+
+  <div class="hud-dock">
+    <button class="dock-btn primary" id="openCatalogBtn">Open Tasting Vault</button>
+    <button class="dock-btn" id="toggleButton">▶ Play Video</button>
+  </div>
+</div>
+
+<!-- THE TASTING VAULT -->
+<section id="vault" aria-hidden="true">
+  <div class="vault-bg"></div>
+  <div class="shutter top"></div>
+  <div class="shutter bot"></div>
+
+  <header class="v-head">
+    <div class="v-bar">
+      <div class="v-logo">CHOCO·AI</div>
+      <div class="v-space"></div>
+      <input type="search" id="sInp" class="v-search" placeholder="Search chocolates..." autocomplete="off" aria-label="Search chocolates">
+      <button class="ico-btn" id="sBtn" aria-label="Toggle search">
+        <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8"/><path d="M10.8 10.8L14.5 14.5"/></svg>
+      </button>
+      <button class="ico-btn" id="modeBtn" aria-label="Switch view mode" title="Switch Deck / Grid">
+        <svg id="modeIcon" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>
+      </button>
+      <button class="ico-btn" id="closeCatalogBtn" aria-label="Close vault">
+        <svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+    </div>
+    <nav class="v-cats" id="tabs" aria-label="Collections"></nav>
+  </header>
+
+  <main class="v-body">
+    <!-- 3D Tasting Deck -->
+    <div id="deckView">
+      <button class="deck-nav prev" id="prevBtn" aria-label="Previous chocolate">‹</button>
+      <div class="stage-3d" id="stage3d"></div>
+      <button class="deck-nav next" id="nextBtn" aria-label="Next chocolate">›</button>
+
+      <div class="placard" id="placard">
+        <div class="p-meta"><span id="pIndex">01 / 01</span><span class="sep"></span><span id="pCat">Collection</span></div>
+        <h2 id="pName">Loading Vault…</h2>
+        <div class="p-actions">
+          <button class="p-btn" id="pInspect">Details</button>
+          <button class="p-btn" id="pAdd">+ Add to Box</button>
+          <button class="p-btn gold" id="pOrder">Order</button>
+        </div>
+        <div class="rail-wrap"><div id="railFill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- Specimen Grid -->
+    <div id="gridView"><div class="spec-grid" id="specGrid"></div></div>
+  </main>
+</section>
+
+<!-- Persistent Tasting Box Tray -->
+<div id="boxTray">
+  <div class="tray-avatars" id="trayAvatars"></div>
+  <div class="tray-info" id="openDrawerBtn">
+    <strong id="trayCount">0 pieces in box</strong>
+    <span>Tap to review box</span>
+  </div>
+  <button class="tray-send" id="traySendBtn">Send Box</button>
+</div>
+
+<!-- Tasting Box Drawer -->
+<div id="boxDrawer" aria-hidden="true">
+  <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="My Tasting Box">
+    <div class="drawer-head">
+      <h3>MY TASTING BOX</h3>
+      <button class="ico-btn" id="closeDrawerBtn" aria-label="Close box">✕</button>
+    </div>
+    <div class="drawer-list" id="drawerList"></div>
+    <div class="drawer-foot">
+      <button class="p-btn" id="clearBoxBtn" style="flex:1">Clear</button>
+      <button class="p-btn gold" id="drawerSendBtn" style="flex:2">Order Box on WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<!-- Detail Dossier Modal -->
+<div id="detailModal" aria-hidden="true">
+  <div class="dossier" role="dialog" aria-modal="true" aria-labelledby="dName">
+    <button class="dos-close" id="dClose" aria-label="Close details">✕</button>
+    <div class="dos-media"><img id="dImg" alt=""></div>
+    <div class="dos-body">
+      <div class="dos-tag" id="dCat"></div>
+      <h2 id="dName"></h2>
+      <div class="dos-line"></div>
+      <p class="dos-copy">Small-batch handcrafted chocolate curated from our kitchen. Order this single selection directly or curate a custom tasting box.</p>
+      <div class="dos-actions">
+        <button class="dos-btn gold" id="dOrder">Order on WhatsApp</button>
+        <button class="dos-btn" id="dAdd">Add to My Tasting Box</button>
+        <a class="dos-btn" id="dCall" href="tel:+917019743880">Call the Store</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- A-Frame + MindAR Scene -->
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets>
+    <video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video>
+  </a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* Client-side inspect protection */
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e => {
+  if (e.key === "F12" || (e.ctrlKey && e.shiftKey && ["I","J","C"].includes(e.key.toUpperCase())) || (e.ctrlKey && e.key.toUpperCase() === "U")) e.preventDefault();
+});
+
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE";
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir": "1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH",
+  "classic-homemade": "1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet": "1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp",
+  "nuts-dry-fruit": "1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt",
+  "premium-luxury": "1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"
+};
+const CATEGORY_LABELS = {
+  "gift-souvenir": "Chocolate Gift & Souvenir Collection",
+  "classic-homemade": "Classic Homemade Chocolates",
+  "flavoured-gourmet": "Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit": "Nuts & Dry Fruit Chocolates",
+  "premium-luxury": "Premium & Luxury Chocolates"
+};
+const TAB_NAMES = {
+  "all": "All",
+  "gift-souvenir": "Gifts",
+  "classic-homemade": "Classic",
+  "flavoured-gourmet": "Flavoured",
+  "nuts-dry-fruit": "Nuts",
+  "premium-luxury": "Premium"
+};
+
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({
+        id: f.id,
+        name: cleanName(f.name),
+        category: slug,
+        categoryLabel: CATEGORY_LABELS[slug] || slug,
+        thumb: `https://drive.google.com/thumbnail?id=${f.id}&sz=w500`,
+        img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w1000`
+      }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items;
+  LOADED = true;
+  return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() {
+  const f = document.querySelector("#rawCameraFeed");
+  if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; }
+  if (f) f.srcObject = null;
+}
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed");
+  rawStarting = true;
+  try {
+    let s;
+    try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); }
+  finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), boot = $("#bootOverlay"), sceneEl = $("a-scene");
+  const vault = $("#vault"), stage3d = $("#stage3d"), deckView = $("#deckView"), gridView = $("#gridView"), specGrid = $("#specGrid");
+  const tabsEl = $("#tabs"), sInp = $("#sInp"), statusText = $("#statusText");
+  const detailModal = $("#detailModal"), boxTray = $("#boxTray"), boxDrawer = $("#boxDrawer");
+
+  let isPlaying = false, transitioning = false, loadedId = null;
+  let activeTab = "all", searchTerm = "", viewMode = "deck"; // "deck" | "grid"
+  let filtered = [], activeIdx = 0, detailItem = null;
+  const box = new Map();
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  /* Preserve original video aspect ratio dynamically on AR plane */
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight;
+    if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar >= 1) {
+      videoPlane.setAttribute("width", "1.1");
+      videoPlane.setAttribute("height", (1.1 / ar).toFixed(3));
+    } else {
+      videoPlane.setAttribute("height", "1.1");
+      videoPlane.setAttribute("width", (1.1 * ar).toFixed(3));
+    }
+  });
+
+  /* ===== WHATSAPP & BOX HELPERS ===== */
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  const orderSingle = it => wa(`Hello, I would like to order "${it.name}" (${it.categoryLabel}).\nPhoto: https://drive.google.com/file/d/${it.id}/view`);
+  const sendBoxOrder = () => {
+    if (!box.size) return;
+    const lines = [...box.values()].map((it, i) => `${i + 1}. ${it.name} (${it.categoryLabel})\n   https://drive.google.com/file/d/${it.id}/view`);
+    wa(`Hello, I would like to order this curated Tasting Box from Choco·AI:\n\n${lines.join("\n")}\n\nPlease confirm availability and price.`);
+  };
+
+  function toggleBoxItem(it) {
+    if (!it) return;
+    box.has(it.id) ? box.delete(it.id) : box.set(it.id, it);
+    syncBoxUI();
+  }
+
+  function syncBoxUI() {
+    const n = box.size;
+    const vaultOpen = vault.classList.contains("open");
+    boxTray.classList.toggle("show", n > 0 && vaultOpen);
+    $("#trayCount").textContent = `${n} ${n === 1 ? "piece" : "pieces"} in box`;
+    $("#trayAvatars").innerHTML = [...box.values()].slice(0, 4).map(it => `<img src="${it.thumb}" alt="" referrerpolicy="no-referrer">`).join("");
+
+    // Update deck card badges & placard button
+    stage3d.querySelectorAll(".d-card").forEach(c => c.classList.toggle("in-box", box.has(c.dataset.id)));
+    const cur = filtered[activeIdx];
+    const pAdd = $("#pAdd");
+    if (cur) {
+      const inB = box.has(cur.id);
+      pAdd.classList.toggle("added", inB);
+      pAdd.textContent = inB ? "✓ In Box" : "+ Add to Box";
+    }
+
+    // Update grid mini buttons
+    specGrid.querySelectorAll(".s-add-mini").forEach(btn => {
+      const on = box.has(btn.dataset.id);
+      btn.classList.toggle("on", on);
+      btn.textContent = on ? "✓" : "+";
+    });
+
+    // Update detail modal button
+    if (detailItem) {
+      const on = box.has(detailItem.id);
+      $("#dAdd").classList.toggle("on", on);
+      $("#dAdd").textContent = on ? "✓ In My Tasting Box (Remove)" : "Add to My Tasting Box";
+    }
+
+    // Update drawer list
+    const listEl = $("#drawerList");
+    if (!n) {
+      listEl.innerHTML = `<div class="empty-state"><h3>Empty Box</h3><p>Add chocolates from the vault to curate your box.</p></div>`;
+    } else {
+      listEl.innerHTML = [...box.values()].map(it => `
+        <div class="b-row">
+          <img src="${it.thumb}" alt="" referrerpolicy="no-referrer">
+          <div class="b-row-txt"><strong>${esc(it.name)}</strong><small>${esc(it.categoryLabel)}</small></div>
+          <button class="b-rem" data-rem="${it.id}" aria-label="Remove">✕</button>
+        </div>`).join("");
+    }
+  }
+
+  /* ===== FILTER & RENDER ===== */
+  function getFiltered() {
+    const q = searchTerm.toLowerCase();
+    return CATALOG_ITEMS.filter(i =>
+      (activeTab === "all" || i.category === activeTab) &&
+      (!q || i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q))
+    );
+  }
+
+  function renderCatalog() {
+    filtered = getFiltered();
+    if (activeIdx >= filtered.length) activeIdx = 0;
+
+    if (!LOADED) {
+      stage3d.innerHTML = `<div class="empty-state"><h3>Unlocking Vault</h3><p>Loading artisan chocolates…</p></div>`;
+      specGrid.innerHTML = `<div class="empty-state"><h3>Unlocking Vault</h3><p>Loading artisan chocolates…</p></div>`;
+      $("#placard").style.visibility = "hidden";
+      return;
+    }
+
+    if (!filtered.length) {
+      const msg = `<div class="empty-state"><h3>No Matches</h3><p>Try another search term or collection.</p></div>`;
+      stage3d.innerHTML = msg;
+      specGrid.innerHTML = msg;
+      $("#placard").style.visibility = "hidden";
+      return;
+    }
+
+    $("#placard").style.visibility = "visible";
+
+    // Build 3D Deck Cards
+    stage3d.innerHTML = filtered.map((it, idx) => `
+      <div class="d-card${box.has(it.id) ? " in-box" : ""}" data-idx="${idx}" data-id="${it.id}">
+        <span class="d-card-badge">In Box</span>
+        <img src="${it.thumb}" alt="${esc(it.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+      </div>`).join("");
+
+    // Build Specimen Grid
+    specGrid.innerHTML = filtered.map(it => `
+      <article class="s-tile" data-id="${it.id}">
+        <div class="s-thumb">
+          <img src="${it.thumb}" alt="${esc(it.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <button class="s-add-mini${box.has(it.id) ? " on" : ""}" data-id="${it.id}" aria-label="Toggle in box">${box.has(it.id) ? "✓" : "+"}</button>
+        </div>
+        <div class="s-info">
+          <div class="s-cat">${esc(TAB_NAMES[it.category] || it.category)}</div>
+          <div class="s-name">${esc(it.name)}</div>
+        </div>
+      </article>`).join("");
+
+    positionDeck();
+    syncBoxUI();
+  }
+
+  function positionDeck() {
+    if (!filtered.length) return;
+    const cards = stage3d.querySelectorAll(".d-card");
+    const spread = Math.min(window.innerWidth * 0.48, 220);
+
+    cards.forEach((card, i) => {
+      const offset = i - activeIdx;
+      const abs = Math.abs(offset);
+      card.classList.toggle("is-center", offset === 0);
+
+      if (abs > 3) {
+        card.style.opacity = "0";
+        card.style.pointerEvents = "none";
+        card.style.transform = `translate3d(${offset * spread}px, 0, -400px) scale(.6)`;
+        return;
+      }
+
+      const x = offset * spread;
+      const z = -abs * 130;
+      const rotY = Math.max(-42, Math.min(42, -offset * 24));
+      const scale = offset === 0 ? 1 : Math.max(0.74, 0.92 - abs * 0.08);
+      const opacity = offset === 0 ? 1 : Math.max(0.22, 0.72 - abs * 0.22);
+
+      card.style.zIndex = String(50 - abs);
+      card.style.opacity = String(opacity);
+      card.style.pointerEvents = "auto";
+      card.style.transform = `translate3d(${x}px, 0, ${z}px) rotateY(${rotY}deg) scale(${scale})`;
+    });
+
+    const cur = filtered[activeIdx];
+    $("#pIndex").textContent = `${String(activeIdx + 1).padStart(2, "0")} / ${String(filtered.length).padStart(2, "0")}`;
+    $("#pCat").textContent = TAB_NAMES[cur.category] || cur.categoryLabel;
+    $("#pName").textContent = cur.name;
+    $("#railFill").style.width = `${((activeIdx + 1) / filtered.length) * 100}%`;
+    syncBoxUI();
+  }
+
+  function stepDeck(dir) {
+    if (!filtered.length) return;
+    activeIdx = (activeIdx + dir + filtered.length) % filtered.length;
+    positionDeck();
+  }
+
+  /* Deck Swipe / Drag / Click */
+  let startX = 0, deltaX = 0, isDown = false;
+  stage3d.addEventListener("pointerdown", e => { isDown = true; startX = e.clientX; deltaX = 0; });
+  window.addEventListener("pointermove", e => { if (isDown) deltaX = e.clientX - startX; });
+  window.addEventListener("pointerup", e => {
+    if (!isDown) return;
+    isDown = false;
+    if (Math.abs(deltaX) > 36) {
+      stepDeck(deltaX < 0 ? 1 : -1);
+    } else {
+      const card = e.target.closest && e.target.closest(".d-card");
+      if (card) {
+        const idx = Number(card.dataset.idx);
+        if (idx === activeIdx) openDetail(filtered[idx]);
+        else { activeIdx = idx; positionDeck(); }
+      }
+    }
+  });
+
+  let wheelLock = 0;
+  deckView.addEventListener("wheel", e => {
+    if (viewMode !== "deck") return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now - wheelLock < 220) return;
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(d) > 10) { wheelLock = now; stepDeck(d > 0 ? 1 : -1); }
+  }, { passive: false });
+
+  $("#prevBtn").addEventListener("click", () => stepDeck(-1));
+  $("#nextBtn").addEventListener("click", () => stepDeck(1));
+  $("#pInspect").addEventListener("click", () => { if (filtered[activeIdx]) openDetail(filtered[activeIdx]); });
+  $("#pAdd").addEventListener("click", () => toggleBoxItem(filtered[activeIdx]));
+  $("#pOrder").addEventListener("click", () => { if (filtered[activeIdx]) orderSingle(filtered[activeIdx]); });
+
+  /* Grid Clicks */
+  specGrid.addEventListener("click", e => {
+    const addBtn = e.target.closest(".s-add-mini");
+    if (addBtn) {
+      e.stopPropagation();
+      toggleBoxItem(CATALOG_ITEMS.find(i => i.id === addBtn.dataset.id));
+      return;
+    }
+    const tile = e.target.closest(".s-tile");
+    if (tile) openDetail(CATALOG_ITEMS.find(i => i.id === tile.dataset.id));
+  });
+
+  /* View Mode Switch (Deck vs Grid) */
+  $("#modeBtn").addEventListener("click", () => {
+    viewMode = viewMode === "deck" ? "grid" : "deck";
+    deckView.classList.toggle("hidden", viewMode === "grid");
+    gridView.classList.toggle("show", viewMode === "grid");
+    $("#modeBtn").classList.toggle("active", viewMode === "grid");
+    $("#modeIcon").innerHTML = viewMode === "grid"
+      ? `<rect x="4" y="2" width="8" height="12"/><path d="M1.5 4.5v7M14.5 4.5v7"/>`
+      : `<rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/>`;
+  });
+
+  /* Category Tabs & Search */
+  tabsEl.innerHTML = Object.keys(TAB_NAMES).map(k => `<button class="cat-pill${k === "all" ? " active" : ""}" data-t="${k}">${TAB_NAMES[k]}</button>`).join("");
+  tabsEl.addEventListener("click", e => {
+    const btn = e.target.closest(".cat-pill");
+    if (!btn || btn.dataset.t === activeTab) return;
+    activeTab = btn.dataset.t;
+    activeIdx = 0;
+    tabsEl.querySelectorAll(".cat-pill").forEach(b => b.classList.toggle("active", b === btn));
+    renderCatalog();
+  });
+
+  $("#sBtn").addEventListener("click", () => {
+    const on = sInp.classList.toggle("show");
+    if (on) sInp.focus();
+    else if (searchTerm) { sInp.value = ""; searchTerm = ""; activeIdx = 0; renderCatalog(); }
+  });
+  let sTimer = 0;
+  sInp.addEventListener("input", e => {
+    clearTimeout(sTimer);
+    sTimer = setTimeout(() => { searchTerm = e.target.value.trim(); activeIdx = 0; renderCatalog(); }, 200);
+  });
+
+  /* Detail Dossier Modal */
+  function openDetail(it) {
+    if (!it) return;
+    detailItem = it;
+    $("#dImg").src = it.img;
+    $("#dImg").alt = it.name;
+    $("#dName").textContent = it.name;
+    $("#dCat").textContent = it.categoryLabel;
+    $("#dCall").setAttribute("href", "tel:" + STORE_PHONE);
+    detailModal.classList.add("open");
+    detailModal.setAttribute("aria-hidden", "false");
+    syncBoxUI();
+  }
+  function closeDetail() {
+    detailModal.classList.remove("open");
+    detailModal.setAttribute("aria-hidden", "true");
+    detailItem = null;
+  }
+  $("#dClose").addEventListener("click", closeDetail);
+  detailModal.addEventListener("click", e => { if (e.target === detailModal) closeDetail(); });
+  $("#dOrder").addEventListener("click", () => { if (detailItem) orderSingle(detailItem); });
+  $("#dAdd").addEventListener("click", () => toggleBoxItem(detailItem));
+
+  /* Box Tray & Drawer */
+  $("#openDrawerBtn").addEventListener("click", () => { boxDrawer.classList.add("open"); boxDrawer.setAttribute("aria-hidden", "false"); });
+  $("#closeDrawerBtn").addEventListener("click", () => { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); });
+  boxDrawer.addEventListener("click", e => { if (e.target === boxDrawer) { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); } });
+  $("#drawerList").addEventListener("click", e => {
+    const rem = e.target.closest("[data-rem]");
+    if (rem) { box.delete(rem.dataset.rem); syncBoxUI(); if (!box.size) boxDrawer.classList.remove("open"); }
+  });
+  $("#clearBoxBtn").addEventListener("click", () => { box.clear(); syncBoxUI(); boxDrawer.classList.remove("open"); });
+  $("#traySendBtn").addEventListener("click", sendBoxOrder);
+  $("#drawerSendBtn").addEventListener("click", sendBoxOrder);
+
+  /* Keyboard Navigation */
+  document.addEventListener("keydown", e => {
+    if (!vault.classList.contains("open")) return;
+    if (e.key === "Escape") {
+      if (detailModal.classList.contains("open")) closeDetail();
+      else if (boxDrawer.classList.contains("open")) boxDrawer.classList.remove("open");
+      else closeCatalog();
+    } else if (viewMode === "deck" && !detailModal.classList.contains("open")) {
+      if (e.key === "ArrowRight") stepDeck(1);
+      if (e.key === "ArrowLeft") stepDeck(-1);
+    }
+  });
+  window.addEventListener("resize", () => { if (vault.classList.contains("open")) positionDeck(); });
+
+  /* Load Drive Catalog */
+  renderCatalog();
+  await fetchDriveCatalog();
+  renderCatalog();
+
+  /* ===== AR CAMERA PAUSE / RESUME ===== */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed();
+    if (arBusy || !arRunning) return;
+    const ar = getAr();
+    if (!ar || !ar.video) return;
+    arBusy = true;
+    try {
+      ar.stop();
+      document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); });
+      arRunning = false;
+    } catch (e) { console.warn("Could not stop AR camera:", e); }
+    arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return;
+    const ar = getAr();
+    if (!ar) return;
+    arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); }
+    arBusy = false;
+    startRawCameraFeed();
+  }
+
+  function openCatalog() {
+    if (transitioning) return;
+    transitioning = true;
+    if (!videoEl.paused) videoEl.pause();
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    document.body.classList.add("vault-open");
+    vault.classList.add("open");
+    vault.setAttribute("aria-hidden", "false");
+    positionDeck();
+    syncBoxUI();
+    pauseCamera();
+    if (navigator.vibrate) navigator.vibrate(12);
+    setTimeout(() => { transitioning = false; }, 900);
+  }
+  function closeCatalog() {
+    if (transitioning || !vault.classList.contains("open")) return;
+    transitioning = true;
+    closeDetail();
+    boxDrawer.classList.remove("open");
+    boxTray.classList.remove("show");
+    vault.classList.remove("open");
+    vault.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("vault-open");
+    resumeCamera();
+    setTimeout(() => { transitioning = false; }, 700);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog);
+  $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Boot Seal Dismiss */
+  let booted = false;
+  function dismissBoot() {
+    if (booted) return;
+    booted = true;
+    boot.classList.add("done");
+    setTimeout(() => { boot.style.display = "none"; clearInterval(uiKiller); }, 750);
+  }
+  sceneEl.addEventListener("arReady", dismissBoot);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissBoot(); });
+  const watcher = setInterval(() => {
+    const f = document.querySelector("video.mindar-camera, video[autoplay]");
+    if (f && f.readyState >= 2 && !f.paused) { dismissBoot(); clearInterval(watcher); }
+  }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissBoot(); }, 6000);
+
+  /* Target Found / Lost */
+  const showPlane = on => {
+    target.object3D.visible = on;
+    target.setAttribute("visible", String(on));
+    if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); }
+  };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    statusText.textContent = "Target Locked";
+    if (!loadedId) {
+      const id = await getLatestVideoId();
+      if (id) {
+        loadedId = id;
+        videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`;
+        videoEl.load();
+      }
+    }
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    showPlane(true);
+  });
+  target.addEventListener("targetLost", () => {
+    document.body.classList.remove("found");
+    statusText.textContent = "Scanning";
+    closeCatalog();
+    if (!videoEl.paused) videoEl.pause();
+    showPlane(false);
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+  });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) {
+        videoEl.muted = false;
+        await videoEl.play();
+        toggleButton.textContent = "⏸ Pause Video";
+        isPlaying = true;
+        showPlane(true);
+      } else {
+        videoEl.pause();
+        toggleButton.textContent = "▶ Play Video";
+        isPlaying = false;
+      }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
