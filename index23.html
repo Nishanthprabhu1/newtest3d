@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#FBF4E8">
+<title>CHOCO·AI — The Praline Atelier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400;1,9..144,600&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{--paper:#FBF4E8;--ink:#4A0F22;--gold:#B88A3E;--gold2:#E2BD6B;--cream:#F2E5D0;--rose:#E9B8C0;--serif:'Fraunces',Georgia,serif;--sans:'Figtree',system-ui,sans-serif;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#1a0a10;color:var(--ink);font:400 15px/1.4 var(--sans)}
+button,input{font-family:inherit;color:inherit}:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.shop-open a-scene,body.shop-open #rawCameraFeed{visibility:hidden}
+.foil{background:linear-gradient(100deg,#9c6f2a 10%,#f3d98c 40%,#fff3c9 50%,#e2bd6b 60%,#9c6f2a 90%);background-size:250% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:foil 4s linear infinite}
+@keyframes foil{to{background-position:-250% center}}
+/* boot */
+#boot{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 50% 40%,#5a1830,#1f0a12 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;transition:opacity .8s,visibility .8s}
+#boot.done{opacity:0;visibility:hidden}
+.ringb{width:92px;height:92px;border-radius:50%;border:2px solid rgba(226,189,107,.25);border-top-color:var(--gold2);animation:spin 1.3s cubic-bezier(.6,.2,.4,.8) infinite;display:grid;place-items:center}
+.ringb:after{content:"";width:58px;height:58px;border-radius:50%;background:repeating-conic-gradient(#e7d3b8 0 7.5deg,#f8eedf 7.5deg 15deg);animation:spin 1.3s linear infinite reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+#boot b{font:italic 600 26px var(--serif);letter-spacing:.02em}
+/* HUD */
+#hud{position:fixed;inset:0;z-index:500;pointer-events:none;transition:opacity .4s}
+body.shop-open #hud{opacity:0;visibility:hidden}
+.top2{position:absolute;top:max(14px,var(--st));left:14px;right:14px;display:flex;justify-content:space-between;align-items:center}
+.cg{background:rgba(251,244,232,.86);border:1px solid rgba(184,138,62,.6);color:var(--ink);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.pill{padding:9px 16px;border-radius:999px;font:600 13px var(--sans);display:inline-flex;align-items:center;gap:8px}
+.lg{font:italic 600 20px var(--serif)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--gold);animation:bl 1.2s infinite}body.found .dot{background:#2FA66B;animation:none}@keyframes bl{50%{opacity:.25}}
+.frm{position:absolute;top:44%;left:50%;width:min(68vw,270px);aspect-ratio:3/4;transform:translate(-50%,-50%);transition:transform .6s cubic-bezier(.2,1.3,.4,1),opacity .4s}
+body.found .frm{transform:translate(-50%,-50%) scale(.6);opacity:0}
+.frm i{position:absolute;width:38px;height:38px;border:2.5px solid var(--gold2);filter:drop-shadow(0 0 6px rgba(0,0,0,.5));animation:brk 2s ease-in-out infinite}
+.frm i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}.frm i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}.frm i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0}.frm i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0}
+@keyframes brk{50%{transform:scale(.9)}}
+.frm s{position:absolute;left:6%;right:6%;height:2px;background:linear-gradient(90deg,transparent,var(--gold2),transparent);box-shadow:0 0 16px var(--gold2);animation:scan 2.4s ease-in-out infinite}
+@keyframes scan{0%{top:6%;opacity:0}20%,80%{opacity:1}100%{top:94%;opacity:0}}
+.frmt{position:absolute;top:calc(44% + min(34vw,135px)*1.33 + 20px);left:50%;transform:translateX(-50%);white-space:nowrap;font:italic 600 16px var(--serif);transition:opacity .3s}body.found .frmt{opacity:0}
+.dock2{position:absolute;left:14px;right:14px;bottom:max(22px,var(--sb));display:flex;gap:10px;justify-content:center;pointer-events:auto}
+.cta{height:58px;padding:0 28px;border:2px solid var(--gold2);border-radius:999px;background:linear-gradient(135deg,#5a1830,var(--ink));color:#fbe9c1;font:italic 600 19px var(--serif);cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .2s;animation:breathe 2.6s ease-in-out infinite}
+.cta:active{transform:scale(.95)}@keyframes breathe{50%{box-shadow:0 10px 40px rgba(226,189,107,.5)}}
+#playBtn{display:none;height:58px;cursor:pointer}body.found #playBtn{display:inline-flex;align-items:center}
+/* gift-box doors */
+#doors{position:fixed;inset:0;z-index:2800;pointer-events:none}
+#doors>div{position:absolute;top:0;bottom:0;width:50.5%;background:linear-gradient(180deg,#5e1a33,#3a0b1a);transition:transform .62s cubic-bezier(.7,0,.3,1)}
+#doors .dl{left:0;transform:translateX(-101%);border-right:14px solid var(--gold2)}
+#doors .dr{right:0;transform:translateX(101%);border-left:14px solid var(--gold2)}
+#doors.shut .dl,#doors.shut .dr{transform:none}
+#doors>div:before{content:"";position:absolute;inset:14px;border:1px solid rgba(226,189,107,.45)}
+.bow{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c9,var(--gold2) 45%,#9c6f2a);box-shadow:0 6px 18px rgba(0,0,0,.4);transform:scale(0) rotate(-90deg);transition:transform .5s cubic-bezier(.3,1.8,.5,1) .35s;z-index:2}
+.bow:before,.bow:after{content:"";position:absolute;top:8px;width:64px;height:38px;border-radius:50%;border:8px solid var(--gold2);background:transparent}
+.bow:before{right:46px;transform:rotate(-24deg)}.bow:after{left:46px;transform:rotate(24deg)}
+#doors.shut .bow{transform:none}
+/* SHOP */
+#stage{position:fixed;inset:0;z-index:2000;visibility:hidden;display:flex;flex-direction:column;background:var(--paper);transition:background-color .8s}
+#stage.open{visibility:visible}
+#stage:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 85% -5%,rgba(233,184,192,.45),transparent 45%),radial-gradient(circle at -10% 40%,rgba(226,189,107,.25),transparent 40%)}
+.hd{position:relative;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(10px + var(--st)) 14px 6px;transition:box-shadow .3s}
+.hd.sc{box-shadow:0 6px 18px rgba(74,15,34,.1)}
+.logo{margin-right:auto;font:italic 700 25px var(--serif);letter-spacing:-.01em}.logo em{font-style:normal;color:var(--gold)}
+.ib{width:46px;height:46px;border-radius:50%;border:1.5px solid var(--ink);background:transparent;display:grid;place-items:center;padding:0;cursor:pointer;transition:transform .2s cubic-bezier(.3,1.6,.5,1),background .2s}
+.ib:active{transform:scale(.88);background:var(--cream)}
+.ib svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#sInp{width:0;opacity:0;height:46px;border:1.5px solid var(--ink);border-radius:999px;background:#fff9;padding:0;font-size:16px;outline:0;transition:width .45s cubic-bezier(.3,1.3,.5,1),opacity .2s,padding .3s}
+#sInp.show{width:min(42vw,200px);opacity:1;padding:0 16px}
+.tw{position:relative;z-index:5;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid rgba(74,15,34,.14)}.tw::-webkit-scrollbar{display:none}
+#tabs{position:relative;display:flex;gap:6px;padding:0 14px;width:max-content;min-width:100%}
+.tb{min-height:46px;padding:0 12px;border:0;background:none;font:600 14px var(--sans);color:rgba(74,15,34,.6);cursor:pointer;white-space:nowrap;transition:color .3s}
+.tb.on{color:var(--ink)}
+.ind{position:absolute;left:0;bottom:0;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:transform .5s cubic-bezier(.3,1.3,.5,1),width .5s cubic-bezier(.3,1.3,.5,1)}
+#scroller{position:relative;z-index:2;flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(120px + var(--sb))}
+.wrapw{max-width:980px;margin:0 auto}
+.intro{padding:22px 18px 6px}
+.intro p.k{margin:0 0 6px;font:700 12px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+.intro h1{margin:0 0 8px;font:italic 600 clamp(32px,9vw,52px)/1.02 var(--serif);letter-spacing:-.02em}
+.intro p.s{margin:0;max-width:430px;color:rgba(74,15,34,.75);font-size:15px}
+#sec{padding:20px 18px 10px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:italic 600 22px var(--serif);transition:opacity .25s,filter .25s}
+#sec small{font:600 13px var(--sans);color:var(--gold)}
+#wall{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 12px;padding:0 16px;transition:opacity .25s,transform .25s,filter .25s}
+#sec.sw,#wall.sw{opacity:0;filter:blur(6px);transform:translateY(10px)}
+@media(min-width:620px){#wall{grid-template-columns:repeat(4,1fr)}}@media(min-width:860px){#wall{grid-template-columns:repeat(5,1fr)}}
+.cell{opacity:0;display:flex;flex-direction:column;align-items:center;text-align:center}
+.cell.in{animation:cin .8s cubic-bezier(.2,1.5,.4,1) both;animation-delay:calc(var(--d,0)*55ms)}
+@keyframes cin{from{opacity:0;transform:translateY(34px) scale(.6) rotate(-10deg)}to{opacity:1;transform:none}}
+.pr{position:relative;width:100%;border:0;background:none;padding:0;cursor:pointer;transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+.pr:active{transform:scale(.9)}
+.cup{aspect-ratio:1;border-radius:50%;padding:9%;background:repeating-conic-gradient(#e2cba9 0 7.5deg,#f8eedf 7.5deg 15deg);box-shadow:0 10px 18px rgba(74,15,34,.18),inset 0 0 0 2px rgba(255,255,255,.7);transition:transform .6s cubic-bezier(.3,1.6,.5,1)}
+.cup img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;box-shadow:0 0 0 2.5px var(--gold2),0 3px 8px rgba(0,0,0,.3);background:var(--cream)}
+.pr.pop .cup{animation:lift .7s cubic-bezier(.3,1.6,.5,1)}@keyframes lift{35%{transform:translateY(-10px) scale(1.1) rotate(14deg)}}
+.plus{position:absolute;right:-2px;bottom:-2px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fbe9c1;display:grid;place-items:center;font:700 18px/1 var(--sans);box-shadow:0 3px 8px rgba(74,15,34,.35);border:2px solid var(--paper)}
+.cnt{position:absolute;left:-2px;top:-2px;min-width:28px;height:28px;padding:0 6px;border-radius:999px;background:var(--gold);color:#fff;font:700 13px/24px var(--sans);text-align:center;border:2px solid var(--paper);display:none}
+.cnt.show{display:block}.cnt.bump{animation:bump .5s cubic-bezier(.3,1.8,.5,1)}@keyframes bump{from{transform:scale(2.2)}}
+.cap{width:100%;min-height:46px;margin-top:4px;padding:6px 2px;border:0;background:none;cursor:pointer;text-align:center}
+.cap b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:600 13px/1.2 var(--sans);text-transform:capitalize}
+.cap small{display:block;margin-top:3px;font:600 12px var(--sans);color:var(--gold)}
+.msg{grid-column:1/-1;text-align:center;padding:50px 10px;font:italic 600 22px var(--serif)}
+/* dock */
+.dock{position:absolute;z-index:10;left:12px;right:12px;bottom:max(12px,var(--sb));display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:26px;background:linear-gradient(180deg,#5e1a33,var(--ink));color:#fbe9c1;border:1.5px solid var(--gold2);box-shadow:0 14px 34px rgba(74,15,34,.45);cursor:pointer}
+.dock.shake{animation:shake .5s}@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+#cnt3{font:italic 700 26px var(--serif);min-width:54px;white-space:nowrap}#cnt3.bump{animation:bump .5s cubic-bezier(.3,1.8,.5,1)}
+#cnt3 small{font:600 12px var(--sans);opacity:.7}
+#mini{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px 2px}#mini::-webkit-scrollbar{display:none}
+.mw{flex:none;width:34px;height:34px;border-radius:50%;border:1.5px dashed rgba(226,189,107,.55);background:rgba(0,0,0,.25);overflow:hidden;position:relative}
+.mw.nx{animation:nx 1.6s ease-in-out infinite}@keyframes nx{50%{border-color:var(--gold2);box-shadow:0 0 10px rgba(226,189,107,.7)}}
+.mw.f{border:2px solid var(--gold2)}.mw.f img{width:100%;height:100%;object-fit:cover;display:block}
+.mw.pp{animation:wpop .6s cubic-bezier(.3,1.8,.5,1)}@keyframes wpop{from{transform:scale(0)}}
+.goBtn{flex:none;height:48px;padding:0 18px;border-radius:999px;border:0;background:linear-gradient(135deg,var(--gold2),#f3d98c);color:var(--ink);font:700 14px var(--sans);cursor:pointer}
+/* sheets */
+.ov{position:fixed;inset:0;z-index:3000;background:rgba(30,8,16,.6);display:flex;align-items:flex-end;justify-content:center;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+.ov.open{opacity:1;visibility:visible}
+.sheet{position:relative;width:100%;max-width:520px;max-height:92dvh;overflow-y:auto;background:var(--paper);border-radius:30px 30px 0 0;padding:22px 20px calc(22px + var(--sb));transform:translateY(100%);transition:transform .75s cubic-bezier(.2,1.1,.3,1);border-top:3px solid var(--gold2)}
+.ov.open .sheet{transform:none}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--ink);background:var(--paper);font-size:15px;cursor:pointer;z-index:4}
+.sheet h3{margin:0 0 4px;font:italic 700 28px var(--serif);letter-spacing:-.02em;text-transform:capitalize;padding-right:50px}
+.sub{margin:0 0 14px;font:600 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.sizes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.sz{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;font:600 13px var(--sans);cursor:pointer;transition:.25s}
+.sz.on{background:var(--ink);color:#fbe9c1}
+.tray{position:relative;border-radius:22px;padding:14px;background:linear-gradient(180deg,#5e1a33,#3a0b1a);border:2px solid var(--gold2);box-shadow:inset 0 0 0 5px #3a0b1a,inset 0 0 0 6px rgba(226,189,107,.5);overflow:hidden}
+.tg{display:grid;gap:10px;grid-template-columns:repeat(var(--c,3),1fr)}
+.tw2{aspect-ratio:1;border-radius:50%;border:2px dashed rgba(226,189,107,.45);background:rgba(0,0,0,.3);overflow:hidden;padding:0;cursor:pointer;position:relative}
+.tw2.f{border:0;background:repeating-conic-gradient(#e2cba9 0 7.5deg,#f8eedf 7.5deg 15deg);padding:8%}
+.tw2.f img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;box-shadow:0 0 0 2px var(--gold2)}
+.tw2.pp{animation:wpop .6s cubic-bezier(.3,1.8,.5,1)}
+.lid{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:linear-gradient(135deg,#6d2039,#3a0b1a);transform:translateY(-104%);transition:transform .8s cubic-bezier(.3,1.4,.5,1)}
+.lid:before{content:"";position:absolute;left:0;right:0;top:50%;height:26px;margin-top:-13px;background:linear-gradient(var(--gold2),#b88a3e)}
+.lid:after{content:"";position:absolute;top:0;bottom:0;left:50%;width:26px;margin-left:-13px;background:linear-gradient(90deg,var(--gold2),#b88a3e)}
+.lid .bow{transform:scale(0);transition:transform .5s cubic-bezier(.3,1.8,.5,1) .6s}
+.sealed .lid{transform:none}.sealed .lid .bow{transform:none}
+.note{margin:12px 0;font-size:14px;color:rgba(74,15,34,.75);text-align:center}
+.btns{display:grid;gap:10px}
+.btn{min-height:54px;border-radius:16px;border:1.5px solid var(--ink);background:transparent;font:700 15px var(--sans);display:grid;place-items:center;text-decoration:none;cursor:pointer;color:var(--ink);transition:transform .15s}
+.btn:active{transform:scale(.97)}.btn.go{background:var(--ink);color:#fbe9c1;border-color:var(--ink)}.btn.gd{background:linear-gradient(135deg,var(--gold2),#f3d98c);border-color:var(--gold)}
+.dc{width:min(62vw,250px);margin:6px auto 14px;aspect-ratio:1;border-radius:50%;padding:8%;background:repeating-conic-gradient(#e2cba9 0 7.5deg,#f8eedf 7.5deg 15deg);box-shadow:0 16px 30px rgba(74,15,34,.25);animation:dspin 1s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes dspin{from{transform:rotate(-200deg) scale(.3);opacity:0}}
+.dc img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;box-shadow:0 0 0 3px var(--gold2)}
+.dctr{text-align:center}.dctr h3{padding:0}
+.hr{display:flex;align-items:center;gap:12px;margin:18px 0 12px;font:italic 600 16px var(--serif);color:var(--gold)}.hr:before,.hr:after{content:"";flex:1;height:1px;background:rgba(184,138,62,.5)}
+.cfg{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.wt{display:flex;gap:6px}.wt button{min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--ink);background:transparent;font-weight:700;cursor:pointer}.wt button.on{background:var(--ink);color:#fbe9c1}
+.q{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--ink);border-radius:12px;padding:2px}.q button{width:44px;height:44px;border:0;background:none;font-size:20px;font-weight:700;cursor:pointer}.q span{min-width:24px;text-align:center;font-weight:700}
+#toast{position:fixed;top:calc(70px + var(--st));left:50%;z-index:5000;transform:translate(-50%,-24px) scale(.85);padding:10px 18px;border-radius:999px;background:var(--ink);color:#fbe9c1;border:1.5px solid var(--gold2);font:600 13px var(--sans);opacity:0;pointer-events:none;transition:all .45s cubic-bezier(.3,1.7,.5,1);max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.fly{position:fixed;left:0;top:0;z-index:4500;width:64px;height:64px;border-radius:50%;background-size:cover;background-position:center;border:3px solid var(--gold2);box-shadow:0 8px 18px rgba(0,0,0,.4);pointer-events:none}
+.sp{position:fixed;left:0;top:0;z-index:4500;width:12px;height:12px;pointer-events:none;background:linear-gradient(135deg,#fff3c9,var(--gold2));clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01s!important}.cell{opacity:1!important}}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+<div id="boot"><div class="ringb"></div><b class="foil">Choco·AI</b></div>
+
+<div id="hud">
+  <div class="top2"><div class="cg pill lg">Choco·AI</div><div class="cg pill"><span class="dot"></span><span id="status">Looking for your card</span></div></div>
+  <div class="frm"><i></i><i></i><i></i><i></i><s></s></div>
+  <div class="frmt cg pill" style="font-style:italic">Hold your drive card in the frame</div>
+  <div class="dock2"><button class="cta" id="openBtn">Enter the Atelier</button><button class="cg pill" id="playBtn">▶ Play</button></div>
+</div>
+
+<div id="doors" aria-hidden="true"><div class="dl"></div><div class="dr"></div><div class="bow"></div></div>
+
+<section id="stage" aria-hidden="true">
+  <header class="hd" id="hd">
+    <div class="logo">Choco<em>·</em>AI</div>
+    <input type="search" id="sInp" placeholder="Search…" autocomplete="off" aria-label="Search pralines">
+    <button class="ib" id="sBtn" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+    <button class="ib" id="closeBtn" aria-label="Leave the atelier"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
+  <div class="tw"><nav id="tabs" aria-label="Collections"><span class="ind" id="ind"></span></nav></div>
+  <div id="scroller"><div class="wrapw">
+    <div class="intro"><p class="k">The Praline Atelier</p><h1 class="foil">Build your own box</h1><p class="s">Tap a praline to place it in your box. Tap its name to see the details.</p></div>
+    <div id="sec"></div>
+    <div id="wall"></div>
+  </div></div>
+  <div class="dock" id="dock" role="button" tabindex="0" aria-label="Open my box">
+    <div id="cnt3">0<small>/6</small></div><div id="mini" aria-hidden="true"></div><button class="goBtn" id="goBtn" tabindex="-1">Open box</button>
+  </div>
+</section>
+
+<div class="ov" id="tray" aria-hidden="true"><div class="sheet" role="dialog" aria-modal="true" aria-label="My box">
+  <button class="x" id="tX" aria-label="Close">✕</button>
+  <h3>Your box</h3><p class="sub" id="trSub">Classic · 6 pieces</p>
+  <div class="sizes" id="sizes"></div>
+  <div class="tray" id="trayBox"><div class="tg" id="tg"></div><div class="lid" aria-hidden="true"><div class="bow"></div></div></div>
+  <p class="note" id="trNote"></p>
+  <div class="btns" style="grid-template-columns:1fr 2fr"><button class="btn" id="clr">Clear</button><button class="btn go" id="seal">Seal &amp; order</button></div>
+</div></div>
+
+<div class="ov" id="detail" aria-hidden="true"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dName">
+  <button class="x" id="dX" aria-label="Close">✕</button>
+  <div class="dctr"><div class="dc"><img id="dImg" alt=""></div><p class="sub" id="dCat"></p><h3 id="dName"></h3></div>
+  <div class="btns" style="margin-top:12px"><button class="btn gd" id="dAdd">Add 1 piece to my box</button></div>
+  <div class="hr">or order it directly</div>
+  <div class="cfg"><div class="wt" id="wt"><button class="on" data-w="250g">250g</button><button data-w="500g">500g</button><button data-w="1kg">1kg</button></div>
+  <div class="q"><button id="qm" aria-label="Less">−</button><span id="qv">1</span><button id="qp" aria-label="More">+</button></div></div>
+  <div class="btns"><button class="btn go" id="dOrder">Order on WhatsApp</button><a class="btn" id="dCall" href="tel:+917019743880">Call the store</a></div>
+</div></div>
+<div id="toast" role="status"></div>
+
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets><video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video></a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE"; // restrict this key to your website in Google Cloud Console
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {"gift-souvenir":"1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH","classic-homemade":"1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ","flavoured-gourmet":"1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp","nuts-dry-fruit":"1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt","premium-luxury":"1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"};
+const CATEGORY_LABELS = {"gift-souvenir":"Chocolate Gift & Souvenir Collection","classic-homemade":"Classic Homemade Chocolates","flavoured-gourmet":"Flavoured & Gourmet Chocolates","nuts-dry-fruit":"Nuts & Dry Fruit Chocolates","premium-luxury":"Premium & Luxury Chocolates"};
+const TABS = {all:"All","gift-souvenir":"Gifts","classic-homemade":"Classic","flavoured-gourmet":"Flavoured","nuts-dry-fruit":"Nuts","premium-luxury":"Premium"};
+const TINT = {all:"#FBF4E8","gift-souvenir":"#FCE9EC","classic-homemade":"#F8EAD7","flavoured-gourmet":"#EFE9FA","nuts-dry-fruit":"#EDF3DC","premium-luxury":"#F3E6D2"};
+const SIZES = [4, 6, 9, 12], SIZE_NAMES = {4:"Petit",6:"Classic",9:"Grand",12:"Maison"}, COLS = {4:2,6:3,9:3,12:4};
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({ id: f.id, name: cleanName(f.name), category: slug, categoryLabel: CATEGORY_LABELS[slug] || slug,
+        thumb: `https://drive.google.com/thumbnail?id=${f.id}&sz=w400`, img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w900` }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items; LOADED = true; return items;
+}
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() { const f = document.querySelector("#rawCameraFeed"); if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; } if (f) f.srcObject = null; }
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed"); rawStarting = true;
+  try {
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch (e) { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); } finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1"), playBtn = $("#playBtn"), sceneEl = $("a-scene");
+  const stage = $("#stage"), wall = $("#wall"), sec = $("#sec"), scroller = $("#scroller"), toast = $("#toast"), doors = $("#doors");
+  const tray = $("#tray"), detail = $("#detail"), dock = $("#dock");
+  let isPlaying = false, busy = false, loadedId = null, tab = "all", term = "", list = [], toastT = 0;
+  let size = 6, slots = [], dItem = null, dW = "250g", dQ = 1;
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight; if (!videoPlane || !w || !h) return; const ar = w / h;
+    if (ar >= 1) { videoPlane.setAttribute("width", "1.1"); videoPlane.setAttribute("height", (1.1 / ar).toFixed(3)); }
+    else { videoPlane.setAttribute("height", "1.1"); videoPlane.setAttribute("width", (1.1 * ar).toFixed(3)); }
+  });
+
+  const say = m => { toast.textContent = m; toast.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove("show"), 2000); };
+  const buzz = n => { if (navigator.vibrate) navigator.vibrate(n); };
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  const link = it => `https://drive.google.com/file/d/${it.id}/view`;
+  const save = () => { try { localStorage.setItem("cx.box", JSON.stringify({ size, ids: slots.map(s => s.id) })); } catch (e) {} };
+
+  /* ---------- Delight ---------- */
+  function sparkle(x, y, n = 14) {
+    if (reduced) return;
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement("i"); s.className = "sp"; const k = .6 + Math.random() * 1.1; document.body.appendChild(s);
+      const a = Math.random() * 6.283, d = 40 + Math.random() * 90;
+      s.animate([{ transform: `translate(${x}px,${y}px) scale(0) rotate(0)`, opacity: 1 }, { transform: `translate(${x + Math.cos(a) * d * .5}px,${y + Math.sin(a) * d * .5}px) scale(${k}) rotate(90deg)`, opacity: 1, offset: .4 }, { transform: `translate(${x + Math.cos(a) * d}px,${y + Math.sin(a) * d + 30}px) scale(0) rotate(240deg)`, opacity: 0 }], { duration: 800 + Math.random() * 400, easing: "cubic-bezier(.2,.8,.3,1)" }).onfinish = () => s.remove();
+    }
+  }
+  function fly(from, to, img, done) {
+    if (reduced || !from || !to) return done && done();
+    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), f = document.createElement("div"); f.className = "fly"; f.style.backgroundImage = `url("${img}")`; document.body.appendChild(f);
+    const sx = a.left + a.width / 2 - 32, sy = a.top + a.height / 2 - 32, ex = b.left + b.width / 2 - 32, ey = b.top + b.height / 2 - 32;
+    f.animate([{ transform: `translate(${sx}px,${sy}px) scale(1.2) rotate(0)`, opacity: 1 }, { transform: `translate(${(sx + ex) / 2}px,${Math.min(sy, ey) - 90}px) scale(1.1) rotate(180deg)`, opacity: 1, offset: .5 }, { transform: `translate(${ex}px,${ey}px) scale(.5) rotate(360deg)`, opacity: .9 }], { duration: 750, easing: "cubic-bezier(.5,0,.3,1)" }).onfinish = () => { f.remove(); done && done(); };
+  }
+
+  /* ---------- Box state ---------- */
+  function counts() { const m = new Map(); slots.forEach(s => m.set(s.id, (m.get(s.id) || 0) + 1)); return m; }
+  function renderBadges(bumpId) {
+    const m = counts();
+    wall.querySelectorAll(".pr").forEach(b => { const n = m.get(b.dataset.id) || 0, c = b.querySelector(".cnt"); c.textContent = n ? "×" + n : ""; c.classList.toggle("show", !!n); if (bumpId === b.dataset.id) { c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); } });
+  }
+  function renderMini(popIdx = -1) {
+    $("#mini").innerHTML = Array.from({ length: size }, (_, i) => { const s = slots[i]; return s ? `<i class="mw f${i === popIdx ? " pp" : ""}"><img src="${s.thumb}" alt="" referrerpolicy="no-referrer"></i>` : `<i class="mw${i === slots.length ? " nx" : ""}"></i>`; }).join("");
+    $("#cnt3").innerHTML = `${slots.length}<small>/${size}</small>`; $("#cnt3").classList.remove("bump"); void $("#cnt3").offsetWidth; $("#cnt3").classList.add("bump");
+    $("#goBtn").textContent = slots.length >= size ? "Seal box ✦" : "Open box";
+  }
+  function renderTray(popIdx = -1) {
+    $("#trSub").textContent = `${SIZE_NAMES[size]} · ${size} pieces`;
+    $("#sizes").innerHTML = SIZES.map(n => `<button class="sz${n === size ? " on" : ""}" data-n="${n}">${SIZE_NAMES[n]} · ${n}</button>`).join("");
+    const g = $("#tg"); g.style.setProperty("--c", COLS[size]);
+    g.innerHTML = Array.from({ length: size }, (_, i) => { const s = slots[i]; return s ? `<button class="tw2 f${i === popIdx ? " pp" : ""}" data-i="${i}" aria-label="Remove ${esc(s.name)}"><img src="${s.thumb}" alt="" referrerpolicy="no-referrer"></button>` : `<div class="tw2"></div>`; }).join("");
+    $("#trNote").textContent = !slots.length ? "Your box is empty. Choose some pralines." : slots.length < size ? `${size - slots.length} space${size - slots.length > 1 ? "s" : ""} left. Tap a praline here to remove it.` : "Your box is full. Ready to seal.";
+  }
+  function refresh(popIdx, bumpId) { renderBadges(bumpId); renderMini(popIdx); renderTray(popIdx); save(); }
+  function addPiece(it, srcEl) {
+    if (slots.length >= size) { dock.classList.remove("shake"); void dock.offsetWidth; dock.classList.add("shake"); buzz([10, 40, 10]); return say(size < 12 ? "Box is full. Open it to pick a bigger size." : "Your box is full!"); }
+    const idx = slots.length, pr = srcEl && srcEl.closest(".pr"); if (pr) { pr.classList.remove("pop"); void pr.offsetWidth; pr.classList.add("pop"); }
+    $("#mini").children[idx] && $("#mini").children[idx].scrollIntoView({ inline: "center", block: "nearest" });
+    const tgt = $("#mini").children[idx]; slots.push(it); buzz(14);
+    fly(srcEl, tgt, it.thumb, () => { const r = (tgt || dock).getBoundingClientRect(); sparkle(r.left + r.width / 2, r.top + r.height / 2, 8); refresh(idx, it.id); });
+    if (reduced) refresh(idx, it.id);
+    say(`${it.name} added`);
+    if (slots.length >= size) setTimeout(() => { say("Your box is full. Time to seal it ✦"); const r = dock.getBoundingClientRect(); sparkle(r.left + r.width / 2, r.top, 22); }, 900);
+  }
+
+  /* ---------- Wall ---------- */
+  function renderWall() {
+    const q = term.toLowerCase();
+    list = CATALOG_ITEMS.filter(i => (tab === "all" || i.category === tab) && (!q || i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q)));
+    sec.innerHTML = `<span>${tab === "all" ? "Every praline" : esc(CATEGORY_LABELS[tab])}</span><small>${list.length} pieces</small>`;
+    if (!LOADED || !list.length) { wall.innerHTML = `<div class="msg">${LOADED ? "Nothing found. Try another word." : "Unwrapping pralines…"}</div>`; return; }
+    wall.innerHTML = list.map((it, i) => `<div class="cell" style="--d:${i % 9}"><button class="pr" data-id="${it.id}" aria-label="Add ${esc(it.name)} to box"><div class="cup"><img src="${it.thumb}" alt="" loading="lazy" referrerpolicy="no-referrer"></div><span class="plus">+</span><span class="cnt"></span></button><button class="cap" data-id="${it.id}" aria-label="Details for ${esc(it.name)}"><b>${esc(it.name)}</b><small>Details ›</small></button></div>`).join("");
+    wall.querySelectorAll(".cell").forEach(c => io.observe(c)); renderBadges();
+  }
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { root: scroller, rootMargin: "0px 0px 8% 0px", threshold: .05 });
+  function swap() { wall.classList.add("sw"); sec.classList.add("sw"); setTimeout(() => { renderWall(); scroller.scrollTop = 0; wall.classList.remove("sw"); sec.classList.remove("sw"); }, 260); }
+  wall.addEventListener("click", e => {
+    const p = e.target.closest(".pr"), c = e.target.closest(".cap"); const id = (p || c) && (p || c).dataset.id, it = CATALOG_ITEMS.find(x => x.id === id);
+    if (!it) return; if (p) addPiece(it, p.querySelector(".cup")); else openDetail(it);
+  });
+  scroller.addEventListener("scroll", () => $("#hd").classList.toggle("sc", scroller.scrollTop > 8), { passive: true });
+
+  /* tabs with sliding gold underline */
+  const tabsEl = $("#tabs"), ind = $("#ind");
+  tabsEl.insertAdjacentHTML("beforeend", Object.keys(TABS).map(k => `<button class="tb${k === "all" ? " on" : ""}" data-t="${k}">${TABS[k]}</button>`).join(""));
+  const moveInd = b => { ind.style.width = b.offsetWidth + "px"; ind.style.transform = `translateX(${b.offsetLeft}px)`; };
+  tabsEl.addEventListener("click", e => {
+    const b = e.target.closest(".tb"); if (!b || b.dataset.t === tab) return; tab = b.dataset.t;
+    tabsEl.querySelectorAll(".tb").forEach(x => x.classList.toggle("on", x === b)); moveInd(b); b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    stage.style.backgroundColor = TINT[tab]; document.querySelector("meta[name=theme-color]").content = TINT[tab]; buzz(8); swap();
+  });
+  $("#sBtn").onclick = () => { const on = $("#sInp").classList.toggle("show"); if (on) $("#sInp").focus(); else if (term) { $("#sInp").value = ""; term = ""; swap(); } };
+  let sT = 0; $("#sInp").addEventListener("input", e => { clearTimeout(sT); sT = setTimeout(() => { term = e.target.value.trim(); swap(); }, 250); });
+
+  /* ---------- Sheets ---------- */
+  const openSheet = el => { el.classList.add("open"); el.setAttribute("aria-hidden", "false"); };
+  const closeSheet = el => { el.classList.remove("open"); el.setAttribute("aria-hidden", "true"); };
+  [tray, detail].forEach(o => o.addEventListener("click", e => { if (e.target === o) closeSheet(o); }));
+  $("#tX").onclick = () => closeSheet(tray); $("#dX").onclick = () => closeSheet(detail);
+  const openTray = () => { renderTray(); openSheet(tray); };
+  dock.addEventListener("click", () => { if (slots.length >= size) { openTray(); setTimeout(() => $("#seal").focus(), 500); } else openTray(); });
+  dock.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openTray(); } });
+  $("#sizes").addEventListener("click", e => { const b = e.target.closest(".sz"); if (!b) return; const n = +b.dataset.n; if (n < slots.length) { slots.length = n; say(`Trimmed to ${n} pieces`); } size = n; refresh(); });
+  $("#tg").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (!b) return; slots.splice(+b.dataset.i, 1); buzz(8); refresh(); });
+  $("#clr").onclick = () => { slots = []; refresh(); };
+  $("#seal").onclick = () => {
+    if (!slots.length) return say("Add a few pralines first");
+    const box = $("#trayBox"), r = box.getBoundingClientRect(); box.classList.add("sealed"); buzz([20, 40, 20]); setTimeout(() => sparkle(r.left + r.width / 2, r.top + r.height / 2, 24), 700);
+    const m = new Map(); slots.forEach(s => { const e = m.get(s.id) || { it: s, n: 0 }; e.n++; m.set(s.id, e); });
+    const left = size - slots.length, lines = [...m.values()].map((e, i) => `${i + 1}. ${e.it.name} × ${e.n}\n   ${link(e.it)}`);
+    setTimeout(() => wa(`Hello, I would like a ${SIZE_NAMES[size]} Choco·AI box (${size} pieces):\n\n${lines.join("\n")}${left ? `\n\n${left} space${left > 1 ? "s" : ""} left: please suggest a mix.` : ""}\n\nPlease confirm availability and price.`), 1300);
+    setTimeout(() => box.classList.remove("sealed"), 3600);
+  };
+  function openDetail(it) {
+    dItem = it; dW = "250g"; dQ = 1; $("#dImg").src = it.img; $("#dImg").alt = it.name; $("#dName").textContent = it.name; $("#dCat").textContent = it.categoryLabel; $("#dCall").href = "tel:" + STORE_PHONE;
+    $("#qv").textContent = 1; document.querySelectorAll("#wt button").forEach(b => b.classList.toggle("on", b.dataset.w === dW));
+    const dc = $(".dc"); dc.style.animation = "none"; void dc.offsetWidth; dc.style.animation = ""; openSheet(detail);
+  }
+  $("#dAdd").onclick = () => { if (!dItem) return; if (slots.length >= size) return say("Box is full. Open it to pick a bigger size."); closeSheet(detail); setTimeout(() => addPiece(dItem, $("#dock")), 350); };
+  $("#wt").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; dW = b.dataset.w; document.querySelectorAll("#wt button").forEach(x => x.classList.toggle("on", x === b)); });
+  $("#qm").onclick = () => { if (dQ > 1) $("#qv").textContent = --dQ; }; $("#qp").onclick = () => { if (dQ < 20) $("#qv").textContent = ++dQ; };
+  $("#dOrder").onclick = () => { if (dItem) wa(`Hello, I would like to order:\n• ${dItem.name} — ${dW} × ${dQ} (${dItem.categoryLabel})\nPhoto: ${link(dItem)}`); };
+
+  /* ---------- Gift-box doors + AR camera pause/resume ---------- */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed(); if (arBusy || !arRunning) return; const ar = getAr(); if (!ar || !ar.video) return; arBusy = true;
+    try { ar.stop(); document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); }); arRunning = false; } catch (e) { console.warn("Could not stop AR camera:", e); } arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return; const ar = getAr(); if (!ar) return; arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); } arBusy = false; startRawCameraFeed();
+  }
+  function withDoors(mid, after) { doors.classList.add("shut"); setTimeout(() => { mid(); setTimeout(() => doors.classList.remove("shut"), 350); }, 700); setTimeout(after, 1500); }
+  function openShop() {
+    if (busy) return; busy = true; if (!videoEl.paused) videoEl.pause(); isPlaying = false; playBtn.textContent = "▶ Play"; buzz(14);
+    withDoors(() => { stage.classList.add("open"); stage.setAttribute("aria-hidden", "false"); document.body.classList.add("shop-open"); pauseCamera(); moveInd(tabsEl.querySelector(".on")); }, () => { busy = false; });
+  }
+  function closeShop() {
+    if (busy || !stage.classList.contains("open")) return; busy = true; closeSheet(tray); closeSheet(detail);
+    withDoors(() => { stage.classList.remove("open"); stage.setAttribute("aria-hidden", "true"); document.body.classList.remove("shop-open"); resumeCamera(); }, () => { busy = false; });
+  }
+  $("#openBtn").onclick = openShop; $("#closeBtn").onclick = closeShop;
+  addEventListener("keydown", e => { if (e.key === "Escape" && stage.classList.contains("open")) { if (detail.classList.contains("open")) closeSheet(detail); else if (tray.classList.contains("open")) closeSheet(tray); else closeShop(); } });
+
+  renderWall(); renderMini(); await fetchDriveCatalog();
+  try { const sv = JSON.parse(localStorage.getItem("cx.box")); if (sv && SIZES.includes(sv.size)) { size = sv.size; slots = (sv.ids || []).map(id => CATALOG_ITEMS.find(i => i.id === id)).filter(Boolean).slice(0, size); } } catch (e) {}
+  renderWall(); renderMini(); renderTray();
+
+  /* ---------- Boot ---------- */
+  let booted = false; const boot = $("#boot");
+  function dismissBoot() { if (booted) return; booted = true; boot.classList.add("done"); setTimeout(() => { boot.style.display = "none"; clearInterval(uiKiller); }, 900); }
+  sceneEl.addEventListener("arReady", dismissBoot);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissBoot(); });
+  const watcher = setInterval(() => { const f = document.querySelector("video.mindar-camera, video[autoplay]"); if (f && f.readyState >= 2 && !f.paused) { dismissBoot(); clearInterval(watcher); } }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissBoot(); }, 6000);
+
+  /* ---------- Target found / lost ---------- */
+  const showPlane = on => { target.object3D.visible = on; target.setAttribute("visible", String(on)); if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); } };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found"); $("#status").textContent = "Card found"; buzz(20);
+    if (!loadedId) { const id = await getLatestVideoId(); if (id) { loadedId = id; videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`; videoEl.load(); } }
+    isPlaying = false; playBtn.textContent = "▶ Play"; showPlane(true);
+  });
+  target.addEventListener("targetLost", () => { document.body.classList.remove("found"); $("#status").textContent = "Looking for your card"; closeShop(); if (!videoEl.paused) videoEl.pause(); showPlane(false); isPlaying = false; playBtn.textContent = "▶ Play"; });
+  playBtn.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) { videoEl.muted = false; await videoEl.play(); playBtn.textContent = "⏸ Pause"; isPlaying = true; showPlane(true); }
+      else { videoEl.pause(); playBtn.textContent = "▶ Play"; isPlaying = false; }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
