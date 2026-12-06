@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#060913">
+<title>CHOCO·AI — La Boîte Royale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{
+  --bg:#060913;
+  --navy:#0e1528;
+  --navy2:#151f38;
+  --gold:#D4AF37;
+  --gold-hi:#F9E5A2;
+  --gold-dim:rgba(212,175,55,.26);
+  --line:rgba(212,175,55,.2);
+  --ivory:#FAF6EE;
+  --muted:#95A0B8;
+  --mint:#46E6A0;
+  --serif:'Cormorant Garamond',Georgia,serif;
+  --sans:'Sora',system-ui,sans-serif;
+  --st:env(safe-area-inset-top,0px);
+  --sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ivory);font:400 14px/1.45 var(--sans);user-select:none;-webkit-user-select:none}
+button,input{font-family:inherit}
+:focus-visible{outline:1.5px solid var(--gold);outline-offset:2px}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+
+/* Camera & AR */
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.box-open a-scene,body.box-open #rawCameraFeed{filter:blur(16px) brightness(.18);pointer-events:none;transition:filter .55s ease}
+
+/* ---------- Boot Crest ---------- */
+#bootCrest{
+  position:fixed;inset:0;z-index:99999;
+  background:radial-gradient(circle at 50% 40%,#131d38,var(--bg) 72%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  transition:opacity .7s ease,visibility .7s ease;
+}
+#bootCrest.done{opacity:0;visibility:hidden;pointer-events:none}
+.crest-diamond{
+  width:78px;height:78px;border:1.5px solid var(--gold);transform:rotate(45deg);
+  display:grid;place-items:center;position:relative;
+  box-shadow:0 0 36px rgba(212,175,55,.22);
+}
+.crest-diamond::before{
+  content:"";position:absolute;inset:6px;border:1px solid var(--gold-dim);
+  animation:crestPulse 2s ease-in-out infinite;
+}
+.crest-diamond span{transform:rotate(-45deg);font:italic 600 34px/1 var(--serif);color:var(--gold)}
+@keyframes crestPulse{50%{inset:12px;opacity:.35}}
+.crest-title{font:italic 600 28px/1 var(--serif);letter-spacing:.06em;color:var(--ivory)}
+.crest-sub{font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
+
+/* ---------- Diagonal Gift-Box Unwrap Transition ---------- */
+#unwrapLayer{position:fixed;inset:0;z-index:2600;pointer-events:none;overflow:hidden}
+.flap{
+  position:absolute;inset:0;background:linear-gradient(135deg,#0d152a,#060913);
+  transition:transform .78s cubic-bezier(.77,0,.18,1);
+}
+.flap.tl{clip-path:polygon(0 0,100% 0,0 100%);transform:translate(-102%,-102%)}
+.flap.br{clip-path:polygon(100% 0,100% 100%,0 100%);transform:translate(102%,102%)}
+#unwrapLayer.closed .flap.tl,#unwrapLayer.closed .flap.br{transform:translate(0,0)}
+.gold-seam{
+  position:absolute;top:50%;left:50%;width:160vmax;height:2px;
+  background:linear-gradient(90deg,transparent,var(--gold-hi),var(--gold),transparent);
+  transform:translate(-50%,-50%) rotate(-45deg) scaleX(0);
+  box-shadow:0 0 22px var(--gold);
+  transition:transform .45s ease,opacity .35s ease;opacity:0;
+}
+#unwrapLayer.closed .gold-seam{transform:translate(-50%,-50%) rotate(-45deg) scaleX(1);opacity:1}
+
+/* ---------- Diamond-Prism AR HUD ---------- */
+#arHud{position:fixed;inset:0;z-index:500;pointer-events:none;transition:opacity .35s ease}
+body.box-open #arHud{opacity:0;pointer-events:none}
+
+.hud-top{
+  position:absolute;top:max(14px,var(--st));left:16px;right:16px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.royal-tag{
+  padding:8px 16px;border-radius:999px;background:rgba(6,9,19,.74);
+  border:1px solid var(--line);backdrop-filter:blur(12px);
+  font:italic 600 20px/1 var(--serif);color:var(--gold);
+}
+.royal-stat{
+  display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+  background:rgba(6,9,19,.74);border:1px solid var(--line);backdrop-filter:blur(12px);
+  font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+}
+.r-gem{width:7px;height:7px;transform:rotate(45deg);background:var(--gold);box-shadow:0 0 10px var(--gold);animation:gemBlink 1.5s infinite}
+body.found .r-gem{background:var(--mint);box-shadow:0 0 12px var(--mint);animation:none}
+@keyframes gemBlink{50%{opacity:.25;transform:rotate(45deg) scale(.7)}}
+
+/* Rotating Diamond Prism Reticle */
+#prism{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(58vw,220px);aspect-ratio:1;display:grid;place-items:center;
+  transition:opacity .4s ease,transform .45s cubic-bezier(.22,1,.36,1);
+}
+body.found #prism{opacity:0;transform:translate(-50%,-50%) scale(.7) rotate(45deg)}
+.p-sq{
+  position:absolute;inset:0;border:1px solid rgba(212,175,55,.6);
+  transform:rotate(45deg);animation:prismBreath 3.2s ease-in-out infinite;
+}
+.p-sq.inner{inset:14%;border-color:rgba(212,175,55,.32);animation-direction:reverse}
+@keyframes prismBreath{50%{transform:rotate(45deg) scale(1.06)}}
+.p-label{
+  position:absolute;bottom:-62px;left:-40px;right:-40px;text-align:center;
+  font:italic 500 22px/1 var(--serif);color:var(--ivory);text-shadow:0 2px 14px #000;
+}
+
+.hud-dock{
+  position:absolute;bottom:max(24px,var(--sb));left:16px;right:16px;
+  display:flex;justify-content:center;gap:10px;pointer-events:auto;
+}
+.ribbon-btn{
+  height:52px;padding:0 26px;border-radius:999px;border:1px solid var(--gold);
+  background:rgba(6,9,19,.84);color:var(--ivory);backdrop-filter:blur(14px);
+  font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+  display:inline-flex;align-items:center;gap:10px;cursor:pointer;
+  transition:transform .2s cubic-bezier(.34,1.56,.64,1);
+}
+.ribbon-btn.gold{
+  background:linear-gradient(135deg,var(--gold-hi),var(--gold));
+  border-color:transparent;color:#060913;box-shadow:0 12px 32px rgba(212,175,55,.3);
+}
+.ribbon-btn:active{transform:scale(.94)}
+#toggleButton{display:none}
+body.found #toggleButton{display:inline-flex}
+
+/* ---------- LA BOÎTE ROYALE (Catalog Stage) ---------- */
+#royale{
+  position:fixed;inset:0;z-index:2000;
+  background:radial-gradient(ellipse at 50% 0%,#141f3d 0%,var(--bg) 68%);
+  display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .35s ease,visibility .35s ease;
+}
+#royale.open{opacity:1;visibility:visible;pointer-events:auto}
+
+/* Header */
+.r-head{
+  padding:calc(12px + var(--st)) 16px 10px;
+  border-bottom:1px solid var(--line);
+  background:rgba(6,9,19,.85);backdrop-filter:blur(14px);z-index:20;
+}
+.r-row{display:flex;align-items:center;gap:8px;max-width:1080px;margin:0 auto}
+.r-brand{font:italic 600 26px/1 var(--serif);color:var(--gold)}
+.r-sp{flex:1}
+.r-search{
+  width:0;opacity:0;height:36px;padding:0;border:0;border-bottom:1px solid var(--gold);
+  background:transparent;color:var(--ivory);font-size:13px;outline:0;
+  transition:width .35s ease,opacity .25s ease;
+}
+.r-search.show{width:min(42vw,200px);opacity:1;padding:0 6px}
+.r-ico{
+  width:38px;height:38px;border-radius:50%;border:1px solid var(--line);
+  background:var(--navy);color:var(--ivory);display:grid;place-items:center;
+  cursor:pointer;transition:border-color .2s,color .2s;
+}
+.r-ico:hover{border-color:var(--gold);color:var(--gold)}
+.r-ico svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+
+/* Category Pills */
+.r-cats{
+  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+  max-width:1080px;margin:10px auto 0;padding-bottom:2px;
+}
+.r-cats::-webkit-scrollbar{display:none}
+.c-tab{
+  flex:none;height:30px;padding:0 14px;border-radius:999px;
+  border:1px solid var(--line);background:transparent;color:var(--muted);
+  font:500 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;
+  cursor:pointer;transition:all .22s;
+}
+.c-tab.active{background:var(--gold);border-color:var(--gold);color:#060913;font-weight:600}
+
+/* Scrollable Showcase */
+.r-scroll{
+  flex:1;overflow-y:auto;padding:18px 16px 132px;
+  -webkit-overflow-scrolling:touch;
+}
+.r-grid{
+  max-width:1080px;margin:0 auto;
+  display:grid;grid-template-columns:repeat(2,1fr);gap:14px;
+}
+@media(min-width:680px){.r-grid{grid-template-columns:repeat(3,1fr);gap:18px}}
+@media(min-width:980px){.r-grid{grid-template-columns:repeat(4,1fr)}}
+
+.p-card{
+  background:linear-gradient(180deg,var(--navy2),var(--navy));
+  border:1px solid var(--line);border-radius:20px;overflow:hidden;
+  display:flex;flex-direction:column;cursor:pointer;
+  opacity:0;transform:translateY(26px) scale(.97);
+  transition:opacity .55s ease,transform .55s cubic-bezier(.22,1,.36,1),border-color .25s,box-shadow .25s;
+}
+.p-card.vis{opacity:1;transform:none}
+.p-card:hover{border-color:var(--gold);box-shadow:0 16px 36px rgba(0,0,0,.5)}
+.p-img{position:relative;aspect-ratio:1/1;background:#0a1020;overflow:hidden}
+.p-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .55s ease}
+.p-card:hover .p-img img{transform:scale(1.06)}
+.p-add-btn{
+  position:absolute;bottom:10px;right:10px;width:36px;height:36px;border-radius:50%;
+  border:1px solid var(--gold);background:rgba(6,9,19,.84);color:var(--gold);
+  font-size:18px;font-weight:600;display:grid;place-items:center;cursor:pointer;
+  backdrop-filter:blur(8px);transition:transform .2s cubic-bezier(.34,1.56,.64,1),background .2s;
+}
+.p-add-btn:active{transform:scale(.85)}
+.p-add-btn.in{background:var(--gold);color:#060913}
+.p-body{padding:12px 13px 14px}
+.p-cat{font-size:10px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-name{font:italic 600 19px/1.12 var(--serif);color:var(--ivory);text-transform:capitalize;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+.empty-box{grid-column:1/-1;text-align:center;padding:48px 16px;color:var(--muted)}
+.empty-box strong{display:block;font:italic 600 28px var(--serif);color:var(--gold);margin-bottom:6px}
+
+/* ---------- LIVE VISUAL CHOCOLATE-BOX PACKER TRAY ---------- */
+#packerTray{
+  position:fixed;left:12px;right:12px;bottom:max(12px,var(--sb));z-index:2100;
+  max-width:560px;margin:0 auto;
+  background:rgba(14,21,40,.94);border:1px solid var(--gold);border-radius:20px;
+  backdrop-filter:blur(18px);padding:10px 12px;
+  display:flex;align-items:center;gap:12px;
+  box-shadow:0 18px 46px rgba(0,0,0,.7);
+  transform:translateY(140%);transition:transform .42s cubic-bezier(.22,1,.36,1);
+}
+#packerTray.show{transform:translateY(0)}
+.slots-row{display:flex;gap:6px;cursor:pointer}
+.slot{
+  width:38px;height:38px;border-radius:10px;border:1px dashed var(--gold-dim);
+  background:rgba(6,9,19,.6);overflow:hidden;display:grid;place-items:center;
+  font-size:11px;color:var(--gold-dim);position:relative;
+}
+.slot.filled{border-style:solid;border-color:var(--gold);animation:slotDrop .4s cubic-bezier(.34,1.56,.64,1)}
+@keyframes slotDrop{0%{transform:scale(.4) translateY(-14px);opacity:0}100%{transform:none;opacity:1}}
+.slot img{width:100%;height:100%;object-fit:cover;display:block}
+.tray-meta{flex:1;min-width:0;cursor:pointer}
+.tray-meta strong{display:block;font-size:12.5px;color:var(--ivory)}
+.tray-meta span{font-size:10.5px;color:var(--gold);letter-spacing:.06em;text-transform:uppercase}
+.tray-btn{
+  height:40px;padding:0 16px;border-radius:12px;border:0;
+  background:linear-gradient(135deg,var(--gold-hi),var(--gold));
+  color:#060913;font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;
+  cursor:pointer;white-space:nowrap;
+}
+
+/* ---------- MEDALLION SPOTLIGHT MODAL ---------- */
+#medallionModal{
+  position:fixed;inset:0;z-index:3000;background:rgba(4,6,14,.88);backdrop-filter:blur(14px);
+  display:none;align-items:center;justify-content:center;padding:calc(16px + var(--st)) 16px calc(16px + var(--sb));
+}
+#medallionModal.open{display:flex}
+.med-card{
+  width:100%;max-width:440px;max-height:92vh;overflow-y:auto;
+  background:linear-gradient(180deg,var(--navy2),var(--bg));
+  border:1px solid var(--gold);border-radius:28px;padding:24px 22px;
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;
+  position:relative;box-shadow:0 30px 90px rgba(0,0,0,.85);
+  animation:medIn .38s cubic-bezier(.22,1,.36,1);
+}
+@keyframes medIn{from{transform:scale(.9) translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.med-close{
+  position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;
+  border:1px solid var(--line);background:rgba(6,9,19,.8);color:var(--ivory);cursor:pointer;
+}
+.med-ring{
+  width:190px;height:190px;border-radius:50%;padding:6px;
+  border:1.5px solid var(--gold);box-shadow:0 0 40px rgba(212,175,55,.22);
+  margin-top:6px;
+}
+.med-ring img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.med-cat{font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+#mName{margin:0;font:italic 600 32px/1.05 var(--serif);text-transform:capitalize;color:var(--ivory)}
+.med-desc{margin:0;font-size:13px;color:var(--muted);line-height:1.55;max-width:320px}
+.cfg-row{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:4px 0}
+.wt-row{display:flex;gap:6px}
+.wt-b{
+  height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);
+  background:transparent;color:var(--muted);font:500 11px/1 var(--sans);cursor:pointer;
+}
+.wt-b.active{background:var(--gold);border-color:var(--gold);color:#060913;font-weight:600}
+.qty-row{display:inline-flex;align-items:center;gap:10px;padding:3px 8px;border-radius:999px;border:1px solid var(--line)}
+.qty-row button{width:24px;height:24px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:var(--ivory);cursor:pointer}
+.med-acts{width:100%;display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.m-btn{
+  height:44px;border-radius:999px;border:1px solid var(--gold);background:transparent;
+  color:var(--ivory);font:600 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+  display:grid;place-items:center;text-decoration:none;cursor:pointer;
+}
+.m-btn.gold{background:linear-gradient(135deg,var(--gold-hi),var(--gold));border-color:transparent;color:#060913}
+
+/* ---------- BOX DRAWER ---------- */
+#boxDrawer{
+  position:fixed;inset:0;z-index:3200;background:rgba(4,6,14,.84);backdrop-filter:blur(10px);
+  display:none;align-items:flex-end;justify-content:center;padding:10px;
+}
+#boxDrawer.open{display:flex}
+.b-sheet{
+  width:100%;max-width:480px;max-height:80vh;background:var(--navy);
+  border:1px solid var(--gold);border-radius:24px;overflow:hidden;
+  display:flex;flex-direction:column;animation:medIn .3s ease;
+}
+.b-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.b-head h3{margin:0;font:italic 600 24px/1 var(--serif);color:var(--gold)}
+.b-list{flex:1;overflow-y:auto;padding:12px 18px;display:flex;flex-direction:column;gap:10px}
+.b-item{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.b-item img{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none}
+.b-info{flex:1;min-width:0}
+.b-info strong{display:block;font-size:13.5px;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-info span{font-size:11px;color:var(--gold)}
+.b-qty{display:inline-flex;align-items:center;gap:6px}
+.b-qty button{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ivory);cursor:pointer}
+.b-foot{padding:14px 18px calc(14px + var(--sb));border-top:1px solid var(--line);display:flex;gap:10px}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+
+<!-- Boot Crest -->
+<div id="bootCrest">
+  <div class="crest-diamond"><span>C</span></div>
+  <div class="crest-title">Choco·AI</div>
+  <div class="crest-sub">La Boîte Royale · AR</div>
+</div>
+
+<!-- Diagonal Gift-Box Unwrap Layer -->
+<div id="unwrapLayer" aria-hidden="true">
+  <div class="flap tl"></div>
+  <div class="flap br"></div>
+  <div class="gold-seam"></div>
+</div>
+
+<!-- Diamond-Prism AR HUD -->
+<div id="arHud">
+  <div class="hud-top">
+    <div class="royal-tag">Choco·AI</div>
+    <div class="royal-stat"><span class="r-gem"></span><span id="statusText">Scanning</span></div>
+  </div>
+
+  <div id="prism">
+    <div class="p-sq"></div>
+    <div class="p-sq inner"></div>
+    <div class="p-label">Present your drive card</div>
+  </div>
+
+  <div class="hud-dock">
+    <button class="ribbon-btn gold" id="openCatalogBtn">Unwrap Chocolate Box</button>
+    <button class="ribbon-btn" id="toggleButton">▶ Play Video</button>
+  </div>
+</div>
+
+<!-- LA BOÎTE ROYALE -->
+<section id="royale" aria-hidden="true">
+  <header class="r-head">
+    <div class="r-row">
+      <div class="r-brand">Choco·AI</div>
+      <div class="r-sp"></div>
+      <input type="search" id="sInp" class="r-search" placeholder="Search…" autocomplete="off" aria-label="Search chocolates">
+      <button class="r-ico" id="sBtn" aria-label="Search">
+        <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8"/><path d="M10.8 10.8L14.5 14.5"/></svg>
+      </button>
+      <button class="r-ico" id="closeCatalogBtn" aria-label="Close">
+        <svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+    </div>
+    <nav class="r-cats" id="tabs" aria-label="Collections"></nav>
+  </header>
+
+  <main class="r-scroll">
+    <div class="r-grid" id="royalGrid"></div>
+  </main>
+</section>
+
+<!-- Live Visual Chocolate-Box Packer Tray -->
+<div id="packerTray">
+  <div class="slots-row" id="slotsRow"></div>
+  <div class="tray-meta" id="openDrawerBtn">
+    <strong id="trayTitle">0 packs selected</strong>
+    <span>Tap to review box</span>
+  </div>
+  <button class="tray-btn" id="traySendBtn">Order</button>
+</div>
+
+<!-- Medallion Spotlight Modal -->
+<div id="medallionModal" aria-hidden="true">
+  <div class="med-card" role="dialog" aria-modal="true" aria-labelledby="mName">
+    <button class="med-close" id="mClose" aria-label="Close">✕</button>
+    <div class="med-ring"><img id="mImg" alt=""></div>
+    <div class="med-cat" id="mCat"></div>
+    <h2 id="mName"></h2>
+    <p class="med-desc">Small-batch homemade chocolate crafted fresh in our kitchen. Select your weight and pack it into your royal tasting box.</p>
+    <div class="cfg-row">
+      <div class="wt-row" id="wtRow">
+        <button class="wt-b active" data-wt="250g">250g</button>
+        <button class="wt-b" data-wt="500g">500g</button>
+        <button class="wt-b" data-wt="1kg">1kg</button>
+      </div>
+      <div class="qty-row">
+        <button id="qMinus" aria-label="Decrease">−</button>
+        <span id="qVal">1</span>
+        <button id="qPlus" aria-label="Increase">+</button>
+      </div>
+    </div>
+    <div class="med-acts">
+      <button class="m-btn gold" id="mAdd">Pack into My Box</button>
+      <button class="m-btn" id="mOrder">Order on WhatsApp</button>
+      <a class="m-btn" id="mCall" href="tel:+917019743880">Call Store</a>
+    </div>
+  </div>
+</div>
+
+<!-- Box Drawer -->
+<div id="boxDrawer" aria-hidden="true">
+  <div class="b-sheet" role="dialog" aria-modal="true" aria-label="Your Royal Box">
+    <div class="b-head">
+      <h3>Your Royal Box</h3>
+      <button class="r-ico" id="closeDrawerBtn" aria-label="Close">✕</button>
+    </div>
+    <div class="b-list" id="bList"></div>
+    <div class="b-foot">
+      <button class="m-btn" id="clearBoxBtn" style="flex:1">Clear</button>
+      <button class="m-btn gold" id="sendBoxBtn" style="flex:2">Order on WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<!-- A-Frame + MindAR Scene -->
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets>
+    <video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video>
+  </a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* Client-side inspect protection */
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e => {
+  if (e.key === "F12" || (e.ctrlKey && e.shiftKey && ["I","J","C"].includes(e.key.toUpperCase())) || (e.ctrlKey && e.key.toUpperCase() === "U")) e.preventDefault();
+});
+
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE";
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir": "1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH",
+  "classic-homemade": "1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet": "1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp",
+  "nuts-dry-fruit": "1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt",
+  "premium-luxury": "1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"
+};
+const CATEGORY_LABELS = {
+  "gift-souvenir": "Chocolate Gift & Souvenir Collection",
+  "classic-homemade": "Classic Homemade Chocolates",
+  "flavoured-gourmet": "Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit": "Nuts & Dry Fruit Chocolates",
+  "premium-luxury": "Premium & Luxury Chocolates"
+};
+const TAB_NAMES = {
+  "all": "All",
+  "gift-souvenir": "Gifts",
+  "classic-homemade": "Classic",
+  "flavoured-gourmet": "Flavoured",
+  "nuts-dry-fruit": "Nuts",
+  "premium-luxury": "Premium"
+};
+
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({
+        id: f.id,
+        name: cleanName(f.name),
+        category: slug,
+        categoryLabel: CATEGORY_LABELS[slug] || slug,
+        thumb: `https://drive.google.com/thumbnail?id=${f.id}&sz=w500`,
+        img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w1000`
+      }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items;
+  LOADED = true;
+  return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() {
+  const f = document.querySelector("#rawCameraFeed");
+  if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; }
+  if (f) f.srcObject = null;
+}
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed");
+  rawStarting = true;
+  try {
+    let s;
+    try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); }
+  finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), boot = $("#bootCrest"), sceneEl = $("a-scene");
+  const royale = $("#royale"), unwrap = $("#unwrapLayer"), royalGrid = $("#royalGrid");
+  const tabsEl = $("#tabs"), sInp = $("#sInp"), statusText = $("#statusText");
+  const packerTray = $("#packerTray"), medallionModal = $("#medallionModal"), boxDrawer = $("#boxDrawer");
+
+  let isPlaying = false, transitioning = false, loadedId = null;
+  let activeTab = "all", searchTerm = "", activeItem = null, selWeight = "250g", selQty = 1;
+  const box = new Map(); // id_wt -> { item, weight, qty }
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  /* Preserve original video aspect ratio */
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight;
+    if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar >= 1) {
+      videoPlane.setAttribute("width", "1.1");
+      videoPlane.setAttribute("height", (1.1 / ar).toFixed(3));
+    } else {
+      videoPlane.setAttribute("height", "1.1");
+      videoPlane.setAttribute("width", (1.1 * ar).toFixed(3));
+    }
+  });
+
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  const sendSingle = (it, wt, qty) => wa(`Hello, I would like to order:\n• ${it.name} — ${wt} × ${qty} (${it.categoryLabel})\nPhoto: https://drive.google.com/file/d/${it.id}/view`);
+  const sendBox = () => {
+    if (!box.size) return;
+    const lines = [...box.values()].map((e, i) => `${i + 1}. ${e.item.name} — ${e.weight} × ${e.qty} (${e.item.categoryLabel})\n   https://drive.google.com/file/d/${e.item.id}/view`);
+    wa(`Hello, here is my custom Choco·AI Royal Box:\n\n${lines.join("\n")}\n\nPlease confirm availability and total price.`);
+  };
+
+  function hasAnyWeight(id) {
+    for (const e of box.values()) if (e.item.id === id) return true;
+    return false;
+  }
+
+  function syncBoxUI() {
+    const entries = [...box.entries()];
+    const totalPacks = entries.reduce((s, [, e]) => s + e.qty, 0);
+    packerTray.classList.toggle("show", entries.length > 0 && royale.classList.contains("open"));
+    $("#trayTitle").textContent = `${totalPacks} ${totalPacks === 1 ? "pack" : "packs"} in box`;
+
+    // Build 4 visual chocolate slots
+    const slots = [];
+    for (let i = 0; i < 4; i++) {
+      const e = entries[i];
+      if (e) slots.push(`<div class="slot filled"><img src="${e[1].item.thumb}" alt="" referrerpolicy="no-referrer"></div>`);
+      else slots.push(`<div class="slot">✦</div>`);
+    }
+    $("#slotsRow").innerHTML = slots.join("");
+
+    royalGrid.querySelectorAll("[data-qadd]").forEach(btn => {
+      const on = hasAnyWeight(btn.dataset.qadd);
+      btn.classList.toggle("in", on);
+      btn.textContent = on ? "✓" : "+";
+    });
+
+    const listEl = $("#bList");
+    if (!entries.length) {
+      listEl.innerHTML = `<div style="text-align:center;padding:36px 16px;color:var(--muted)">Your royal box is empty.</div>`;
+    } else {
+      listEl.innerHTML = entries.map(([key, e]) => `
+        <div class="b-item">
+          <img src="${e.item.thumb}" alt="" referrerpolicy="no-referrer">
+          <div class="b-info"><strong>${esc(e.item.name)}</strong><span>${e.weight} · ${esc(TAB_NAMES[e.item.category] || e.item.category)}</span></div>
+          <div class="b-qty">
+            <button data-dec="${key}" aria-label="Decrease">−</button>
+            <span>${e.qty}</span>
+            <button data-inc="${key}" aria-label="Increase">+</button>
+          </div>
+        </div>`).join("");
+    }
+  }
+
+  /* Render Grid with Staggered Scroll Reveal */
+  let revObs = null;
+  function renderGrid() {
+    if (revObs) revObs.disconnect();
+    const q = searchTerm.toLowerCase();
+    const list = CATALOG_ITEMS.filter(i =>
+      (activeTab === "all" || i.category === activeTab) &&
+      (!q || i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q))
+    );
+
+    if (!LOADED) {
+      royalGrid.innerHTML = `<div class="empty-box"><strong>Unwrapping Collection…</strong>Fetching handcrafted chocolates</div>`;
+      return;
+    }
+    if (!list.length) {
+      royalGrid.innerHTML = `<div class="empty-box"><strong>No Matches</strong>Try another keyword or collection</div>`;
+      return;
+    }
+
+    royalGrid.innerHTML = list.map(it => {
+      const on = hasAnyWeight(it.id);
+      return `
+        <article class="p-card" data-open="${it.id}">
+          <div class="p-img">
+            <img src="${it.thumb}" alt="${esc(it.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+            <button class="p-add-btn${on ? " in" : ""}" data-qadd="${it.id}" aria-label="Add to box">${on ? "✓" : "+"}</button>
+          </div>
+          <div class="p-body">
+            <div class="p-cat">${esc(TAB_NAMES[it.category] || it.category)}</div>
+            <div class="p-name">${esc(it.name)}</div>
+          </div>
+        </article>`;
+    }).join("");
+
+    revObs = new IntersectionObserver(entries => {
+      entries.forEach((en, idx) => {
+        if (en.isIntersecting) {
+          en.target.style.transitionDelay = `${(idx % 4) * 55}ms`;
+          en.target.classList.add("vis");
+          revObs.unobserve(en.target);
+        }
+      });
+    }, { threshold: 0.08 });
+    royalGrid.querySelectorAll(".p-card").forEach(c => revObs.observe(c));
+    syncBoxUI();
+  }
+
+  /* Grid Clicks */
+  royalGrid.addEventListener("click", e => {
+    const qBtn = e.target.closest("[data-qadd]");
+    if (qBtn) {
+      e.stopPropagation();
+      const it = CATALOG_ITEMS.find(i => i.id === qBtn.dataset.qadd);
+      if (!it) return;
+      const key = `${it.id}_250g`;
+      const ex = box.get(key);
+      box.set(key, { item: it, weight: "250g", qty: ex ? ex.qty + 1 : 1 });
+      syncBoxUI();
+      if (navigator.vibrate) navigator.vibrate(14);
+      return;
+    }
+    const card = e.target.closest("[data-open]");
+    if (card) openMedallion(CATALOG_ITEMS.find(i => i.id === card.dataset.open));
+  });
+
+  /* Medallion Spotlight Modal */
+  function openMedallion(it) {
+    if (!it) return;
+    activeItem = it;
+    selWeight = "250g";
+    selQty = 1;
+    $("#mImg").src = it.img; $("#mImg").alt = it.name;
+    $("#mName").textContent = it.name; $("#mCat").textContent = it.categoryLabel;
+    $("#mCall").setAttribute("href", "tel:" + STORE_PHONE);
+    $("#qVal").textContent = "1";
+    $("#wtRow").querySelectorAll(".wt-b").forEach(b => b.classList.toggle("active", b.dataset.wt === "250g"));
+    medallionModal.classList.add("open");
+    medallionModal.setAttribute("aria-hidden", "false");
+  }
+  function closeMedallion() {
+    medallionModal.classList.remove("open");
+    medallionModal.setAttribute("aria-hidden", "true");
+    activeItem = null;
+  }
+  $("#mClose").addEventListener("click", closeMedallion);
+  medallionModal.addEventListener("click", e => { if (e.target === medallionModal) closeMedallion(); });
+  $("#wtRow").addEventListener("click", e => {
+    const b = e.target.closest(".wt-b");
+    if (!b) return;
+    selWeight = b.dataset.wt;
+    $("#wtRow").querySelectorAll(".wt-b").forEach(x => x.classList.toggle("active", x === b));
+  });
+  $("#qMinus").addEventListener("click", () => { if (selQty > 1) $("#qVal").textContent = String(--selQty); });
+  $("#qPlus").addEventListener("click", () => { if (selQty < 20) $("#qVal").textContent = String(++selQty); });
+  $("#mAdd").addEventListener("click", () => {
+    if (!activeItem) return;
+    const key = `${activeItem.id}_${selWeight}`;
+    const ex = box.get(key);
+    box.set(key, { item: activeItem, weight: selWeight, qty: ex ? ex.qty + selQty : selQty });
+    syncBoxUI();
+    closeMedallion();
+    if (navigator.vibrate) navigator.vibrate(14);
+  });
+  $("#mOrder").addEventListener("click", () => { if (activeItem) sendSingle(activeItem, selWeight, selQty); });
+
+  /* Box Tray & Drawer */
+  const openDrawer = () => { boxDrawer.classList.add("open"); boxDrawer.setAttribute("aria-hidden", "false"); };
+  const closeDrawer = () => { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); };
+  $("#slotsRow").addEventListener("click", openDrawer);
+  $("#openDrawerBtn").addEventListener("click", openDrawer);
+  $("#closeDrawerBtn").addEventListener("click", closeDrawer);
+  boxDrawer.addEventListener("click", e => { if (e.target === boxDrawer) closeDrawer(); });
+  $("#bList").addEventListener("click", e => {
+    const inc = e.target.closest("[data-inc]"), dec = e.target.closest("[data-dec]");
+    if (inc) { const entry = box.get(inc.dataset.inc); if (entry) { entry.qty++; syncBoxUI(); } }
+    if (dec) {
+      const key = dec.dataset.dec, entry = box.get(key);
+      if (entry) { entry.qty > 1 ? entry.qty-- : box.delete(key); syncBoxUI(); if (!box.size) closeDrawer(); }
+    }
+  });
+  $("#clearBoxBtn").addEventListener("click", () => { box.clear(); syncBoxUI(); closeDrawer(); });
+  $("#traySendBtn").addEventListener("click", sendBox);
+  $("#sendBoxBtn").addEventListener("click", sendBox);
+
+  /* Tabs & Search */
+  tabsEl.innerHTML = Object.keys(TAB_NAMES).map(k => `<button class="c-tab${k === "all" ? " active" : ""}" data-t="${k}">${TAB_NAMES[k]}</button>`).join("");
+  tabsEl.addEventListener("click", e => {
+    const b = e.target.closest(".c-tab");
+    if (!b || b.dataset.t === activeTab) return;
+    activeTab = b.dataset.t;
+    tabsEl.querySelectorAll(".c-tab").forEach(x => x.classList.toggle("active", x === b));
+    renderGrid();
+  });
+  $("#sBtn").addEventListener("click", () => {
+    const on = sInp.classList.toggle("show");
+    if (on) sInp.focus();
+    else if (searchTerm) { sInp.value = ""; searchTerm = ""; renderGrid(); }
+  });
+  let sTimer = 0;
+  sInp.addEventListener("input", e => {
+    clearTimeout(sTimer);
+    sTimer = setTimeout(() => { searchTerm = e.target.value.trim(); renderGrid(); }, 200);
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      if (medallionModal.classList.contains("open")) closeMedallion();
+      else if (boxDrawer.classList.contains("open")) closeDrawer();
+      else if (royale.classList.contains("open")) closeCatalog();
+    }
+  });
+
+  renderGrid();
+  await fetchDriveCatalog();
+  renderGrid();
+
+  /* ===== DIAGONAL UNWRAP + AR CAMERA PAUSE/RESUME ===== */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed();
+    if (arBusy || !arRunning) return;
+    const ar = getAr();
+    if (!ar || !ar.video) return;
+    arBusy = true;
+    try {
+      ar.stop();
+      document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); });
+      arRunning = false;
+    } catch (e) { console.warn("Could not stop AR camera:", e); }
+    arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return;
+    const ar = getAr();
+    if (!ar) return;
+    arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); }
+    arBusy = false;
+    startRawCameraFeed();
+  }
+
+  function runUnwrap(midFn) {
+    unwrap.classList.add("closed");
+    setTimeout(() => {
+      midFn();
+      unwrap.classList.remove("closed");
+    }, 440);
+  }
+
+  function openCatalog() {
+    if (transitioning) return;
+    transitioning = true;
+    if (!videoEl.paused) videoEl.pause();
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    runUnwrap(() => {
+      document.body.classList.add("box-open");
+      royale.classList.add("open");
+      royale.setAttribute("aria-hidden", "false");
+      syncBoxUI();
+      pauseCamera();
+    });
+    if (navigator.vibrate) navigator.vibrate(14);
+    setTimeout(() => { transitioning = false; }, 950);
+  }
+  function closeCatalog() {
+    if (transitioning || !royale.classList.contains("open")) return;
+    transitioning = true;
+    closeMedallion();
+    closeDrawer();
+    packerTray.classList.remove("show");
+    runUnwrap(() => {
+      royale.classList.remove("open");
+      royale.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("box-open");
+      resumeCamera();
+    });
+    setTimeout(() => { transitioning = false; }, 950);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog);
+  $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Boot Dismiss */
+  let booted = false;
+  function dismissBoot() {
+    if (booted) return;
+    booted = true;
+    boot.classList.add("done");
+    setTimeout(() => { boot.style.display = "none"; clearInterval(uiKiller); }, 750);
+  }
+  sceneEl.addEventListener("arReady", dismissBoot);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissBoot(); });
+  const watcher = setInterval(() => {
+    const f = document.querySelector("video.mindar-camera, video[autoplay]");
+    if (f && f.readyState >= 2 && !f.paused) { dismissBoot(); clearInterval(watcher); }
+  }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissBoot(); }, 6000);
+
+  /* Target Found / Lost */
+  const showPlane = on => {
+    target.object3D.visible = on;
+    target.setAttribute("visible", String(on));
+    if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); }
+  };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    statusText.textContent = "Locked";
+    if (!loadedId) {
+      const id = await getLatestVideoId();
+      if (id) {
+        loadedId = id;
+        videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`;
+        videoEl.load();
+      }
+    }
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    showPlane(true);
+  });
+  target.addEventListener("targetLost", () => {
+    document.body.classList.remove("found");
+    statusText.textContent = "Scanning";
+    closeCatalog();
+    if (!videoEl.paused) videoEl.pause();
+    showPlane(false);
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+  });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) {
+        videoEl.muted = false;
+        await videoEl.play();
+        toggleButton.textContent = "⏸ Pause Video";
+        isPlaying = true;
+        showPlane(true);
+      } else {
+        videoEl.pause();
+        toggleButton.textContent = "▶ Play Video";
+        isPlaying = false;
+      }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
