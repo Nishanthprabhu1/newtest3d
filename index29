@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0a09">
+<title>CHOCO·AI — The Kintsugi Pavilion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Display:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{
+  --ink:#0b0a09;
+  --ink2:#151311;
+  --paper:#F2ECE1;
+  --gold:#D4AF37;
+  --gold-hi:#F7E4A6;
+  --gold-dim:rgba(212,175,55,.26);
+  --matcha:#2D4739;
+  --mint:#56E39F;
+  --muted:#9A9186;
+  --line:rgba(212,175,55,.2);
+  --serif:'Noto Serif Display',Georgia,serif;
+  --sans:'Plus Jakarta Sans',system-ui,sans-serif;
+  --st:env(safe-area-inset-top,0px);
+  --sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font:400 14px/1.45 var(--sans);user-select:none;-webkit-user-select:none}
+button,input{font-family:inherit}
+:focus-visible{outline:1.5px solid var(--gold);outline-offset:2px}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+
+/* Camera & AR */
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.pavilion-open a-scene,body.pavilion-open #rawCameraFeed{filter:blur(16px) brightness(.16);pointer-events:none;transition:filter .55s ease}
+
+/* ---------- Boot Hanko Seal ---------- */
+#bootSeal{
+  position:fixed;inset:0;z-index:99999;background:var(--ink);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  transition:opacity .7s ease,visibility .7s ease;
+}
+#bootSeal.done{opacity:0;visibility:hidden;pointer-events:none}
+.hanko{
+  width:76px;height:76px;border-radius:18px;border:2px solid var(--gold);
+  display:grid;place-items:center;position:relative;
+  box-shadow:0 0 36px rgba(212,175,55,.2);
+}
+.hanko::after{
+  content:"";position:absolute;inset:5px;border-radius:12px;border:1px solid var(--gold-dim);
+  animation:hankoPulse 2s ease-in-out infinite;
+}
+.hanko span{font:italic 600 34px/1 var(--serif);color:var(--gold)}
+@keyframes hankoPulse{50%{inset:10px;opacity:.35}}
+.boot-h{font:600 22px/1 var(--serif);letter-spacing:.12em;color:var(--paper)}
+.boot-s{font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
+
+/* ---------- Sliding Shoji Lattice Doors ---------- */
+#shojiDoors{position:fixed;inset:0;z-index:2600;display:flex;pointer-events:none}
+.shoji{
+  flex:1;height:100%;position:relative;
+  background:
+    linear-gradient(90deg,rgba(212,175,55,.12) 1px,transparent 1px),
+    linear-gradient(0deg,rgba(212,175,55,.12) 1px,transparent 1px),
+    rgba(14,13,12,.96);
+  background-size:64px 64px,64px 64px,100% 100%;
+  transition:transform .78s cubic-bezier(.77,0,.18,1);
+}
+.shoji.l{border-right:2px solid var(--gold);transform:translateX(-102%)}
+.shoji.r{border-left:2px solid var(--gold);transform:translateX(102%)}
+#shojiDoors.closed .shoji.l,#shojiDoors.closed .shoji.r{transform:translateX(0)}
+
+/* ---------- Horizon-Line AR HUD ---------- */
+#arHud{position:fixed;inset:0;z-index:500;pointer-events:none;transition:opacity .35s ease}
+body.pavilion-open #arHud{opacity:0;pointer-events:none}
+
+.hud-top{
+  position:absolute;top:max(14px,var(--st));left:16px;right:16px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.ink-chip{
+  padding:8px 15px;border-radius:10px;background:rgba(11,10,9,.76);
+  border:1px solid var(--line);backdrop-filter:blur(12px);
+  font:italic 600 18px/1 var(--serif);color:var(--gold);
+}
+.ink-stat{
+  display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border-radius:10px;
+  background:rgba(11,10,9,.76);border:1px solid var(--line);backdrop-filter:blur(12px);
+  font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
+}
+.k-dot{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold);animation:kBlink 1.5s infinite}
+body.found .k-dot{background:var(--mint);box-shadow:0 0 10px var(--mint);animation:none}
+@keyframes kBlink{50%{opacity:.25}}
+
+/* Horizon Framing Guide */
+#horizon{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(74vw,290px);height:min(48vw,190px);
+  transition:opacity .35s ease,transform .4s ease;
+}
+body.found #horizon{opacity:0;transform:translate(-50%,-50%) scale(1.12)}
+.h-line{position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.h-line.t{top:0}.h-line.b{bottom:0}
+.h-pillar{position:absolute;top:14px;bottom:14px;width:1px;background:linear-gradient(180deg,transparent,var(--gold-dim),transparent)}
+.h-pillar.l{left:14px}.h-pillar.r{right:14px}
+.h-caption{
+  position:absolute;left:0;right:0;bottom:-38px;text-align:center;
+  font:italic 500 20px/1 var(--serif);color:var(--paper);text-shadow:0 2px 14px #000;
+}
+
+.hud-dock{
+  position:absolute;bottom:max(22px,var(--sb));left:16px;right:16px;
+  display:flex;justify-content:center;gap:10px;pointer-events:auto;
+}
+.k-btn{
+  position:relative;overflow:hidden;
+  height:52px;padding:0 26px;border-radius:14px;border:1px solid var(--gold);
+  background:rgba(11,10,9,.85);color:var(--paper);backdrop-filter:blur(14px);
+  font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+  display:inline-flex;align-items:center;gap:10px;cursor:pointer;
+  transition:transform .2s cubic-bezier(.34,1.56,.64,1);
+}
+.k-btn.gold{background:linear-gradient(135deg,var(--gold-hi),var(--gold));border-color:transparent;color:#0b0a09}
+.k-btn:active{transform:scale(.95)}
+#toggleButton{display:none}
+body.found #toggleButton{display:inline-flex}
+
+/* Ink-Wash Ripple */
+.ink-ripple{
+  position:absolute;border-radius:50%;transform:scale(0);pointer-events:none;
+  background:radial-gradient(circle,rgba(247,228,166,.55),rgba(212,175,55,0) 70%);
+  animation:rippleOut .6s ease-out forwards;
+}
+@keyframes rippleOut{to{transform:scale(4);opacity:0}}
+
+/* ---------- THE KINTSUGI PAVILION (Catalog Stage) ---------- */
+#pavilion{
+  position:fixed;inset:0;z-index:2000;
+  background:radial-gradient(ellipse at 50% 100%,rgba(45,71,57,.28),var(--ink) 68%);
+  display:flex;flex-direction:column;overflow:hidden;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .35s ease,visibility .35s ease;
+}
+#pavilion.open{opacity:1;visibility:visible;pointer-events:auto}
+
+/* Animated Kintsugi Gold Veins SVG */
+#kintsugiSvg{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:.34;
+}
+.k-vein{
+  fill:none;stroke:url(#goldGrad);stroke-width:1.4;stroke-linecap:round;
+  stroke-dasharray:1200;stroke-dashoffset:1200;
+  transition:stroke-dashoffset 1.8s cubic-bezier(.22,1,.36,1);
+}
+#pavilion.open .k-vein.drawn{stroke-dashoffset:0}
+
+/* Header */
+.p-head{position:relative;z-index:20;padding:calc(12px + var(--st)) 16px 8px}
+.p-row{display:flex;align-items:center;gap:8px;max-width:1040px;margin:0 auto}
+.p-brand{font:italic 600 24px/1 var(--serif);color:var(--gold)}
+.p-sp{flex:1}
+.p-search{
+  width:0;opacity:0;height:36px;padding:0;border:0;border-bottom:1px solid var(--gold);
+  background:transparent;color:var(--paper);font-size:13px;outline:0;
+  transition:width .35s ease,opacity .25s ease;
+}
+.p-search.show{width:min(38vw,190px);opacity:1;padding:0 6px}
+.p-ico{
+  width:38px;height:38px;border-radius:10px;border:1px solid var(--line);
+  background:rgba(21,19,17,.82);color:var(--paper);display:grid;place-items:center;
+  cursor:pointer;position:relative;transition:border-color .2s,color .2s;
+}
+.p-ico:hover,.p-ico.active{border-color:var(--gold);color:var(--gold)}
+.p-ico svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+.p-badge{
+  position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 4px;
+  border-radius:6px;background:var(--gold);color:#0b0a09;
+  font:700 10px/19px var(--sans);text-align:center;display:none;
+}
+.p-badge.show{display:block;animation:popB .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popB{0%{transform:scale(.4)}100%{transform:scale(1)}}
+
+/* Category Strip */
+.p-cats{
+  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+  max-width:1040px;margin:10px auto 0;padding-bottom:2px;
+}
+.p-cats::-webkit-scrollbar{display:none}
+.c-tab{
+  flex:none;height:30px;padding:0 14px;border-radius:8px;
+  border:1px solid var(--line);background:rgba(21,19,17,.65);color:var(--muted);
+  font:600 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;
+  cursor:pointer;transition:all .22s;
+}
+.c-tab.active{background:var(--paper);border-color:var(--paper);color:#0b0a09}
+
+/* ===== MODE 1: FOLDING HAND-FAN (SENSU) STAGE ===== */
+#fanView{
+  position:relative;z-index:10;flex:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  touch-action:none;overflow:hidden;padding-bottom:calc(16px + var(--sb));
+}
+#fanView.hidden{display:none}
+
+.fan-arena{
+  position:relative;width:100%;height:min(47vh,370px);
+  display:flex;align-items:center;justify-content:center;cursor:grab;
+}
+.fan-arena:active{cursor:grabbing}
+
+.fan-card{
+  position:absolute;width:min(60vw,245px);aspect-ratio:3/4;
+  border-radius:18px;overflow:hidden;background:var(--ink2);
+  border:1px solid var(--line);box-shadow:0 24px 55px rgba(0,0,0,.82);
+  transform-origin:50% 170%;will-change:transform,opacity;cursor:pointer;
+}
+.fan-card.active{
+  border-color:var(--gold);
+  box-shadow:0 28px 70px rgba(0,0,0,.92),0 0 28px rgba(212,175,55,.22);
+}
+.fan-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.fan-card::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 58%,rgba(11,10,9,.85) 100%);
+}
+.fan-num{
+  position:absolute;top:10px;left:10px;z-index:3;padding:3px 8px;border-radius:6px;
+  background:rgba(11,10,9,.75);border:1px solid var(--line);
+  font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--gold);
+}
+
+/* Info Bar below Fan */
+.fan-readout{
+  width:min(90vw,430px);margin-top:14px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:6px;z-index:15;
+}
+.f-cat{font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+#fName{margin:0;font:italic 600 clamp(24px,6vw,34px)/1.08 var(--serif);color:var(--paper);text-transform:capitalize}
+.f-wts{display:flex;gap:6px;margin-top:4px}
+.wt-b{
+  height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--line);
+  background:rgba(21,19,17,.75);color:var(--muted);font:600 11px/1 var(--sans);cursor:pointer;
+}
+.wt-b.active{background:var(--gold);border-color:var(--gold);color:#0b0a09}
+.f-acts{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px}
+.f-nav{
+  width:40px;height:40px;border-radius:10px;border:1px solid var(--line);
+  background:var(--ink2);color:var(--gold);font-size:18px;display:grid;place-items:center;cursor:pointer;
+}
+.f-btn{
+  position:relative;overflow:hidden;
+  height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--gold);
+  background:transparent;color:var(--paper);font:600 11px/1 var(--sans);
+  letter-spacing:.12em;text-transform:uppercase;cursor:pointer;
+}
+.f-btn.gold{background:linear-gradient(135deg,var(--gold-hi),var(--gold));border-color:transparent;color:#0b0a09}
+
+/* ===== MODE 2: BENTO GRID VIEW ===== */
+#gridView{
+  position:relative;z-index:10;flex:1;overflow-y:auto;padding:14px 16px calc(24px + var(--sb));
+  display:none;-webkit-overflow-scrolling:touch;
+}
+#gridView.show{display:block}
+.bento-grid{
+  max-width:1040px;margin:0 auto;
+  display:grid;grid-template-columns:repeat(2,1fr);gap:12px;
+}
+@media(min-width:680px){.bento-grid{grid-template-columns:repeat(3,1fr);gap:16px}}
+@media(min-width:980px){.bento-grid{grid-template-columns:repeat(4,1fr)}}
+.g-card{
+  background:var(--ink2);border:1px solid var(--line);border-radius:16px;
+  overflow:hidden;display:flex;flex-direction:column;cursor:pointer;
+  transition:border-color .22s,transform .22s;
+}
+.g-card:hover{border-color:var(--gold);transform:translateY(-3px)}
+.g-img{position:relative;aspect-ratio:1/1;background:#0e0d0c;overflow:hidden}
+.g-img img{width:100%;height:100%;object-fit:cover;display:block}
+.g-add{
+  position:absolute;bottom:8px;right:8px;width:34px;height:34px;border-radius:10px;
+  border:1px solid var(--gold);background:rgba(11,10,9,.85);color:var(--gold);
+  font-size:18px;display:grid;place-items:center;cursor:pointer;
+}
+.g-info{padding:10px 12px 12px}
+.g-cat{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:3px}
+.g-name{font:italic 600 17px/1.15 var(--serif);text-transform:capitalize;color:var(--paper)}
+
+.empty-msg{margin:auto;text-align:center;padding:40px 20px;color:var(--muted)}
+.empty-msg strong{display:block;font:italic 600 28px var(--serif);color:var(--gold);margin-bottom:6px}
+
+/* Toast */
+#toast{
+  position:fixed;top:calc(64px + var(--st));left:50%;transform:translate(-50%,-18px);
+  z-index:3500;padding:8px 16px;border-radius:10px;background:var(--gold);color:#0b0a09;
+  font:700 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;
+  opacity:0;pointer-events:none;transition:all .3s ease;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- ORIGAMI UNFOLD DETAIL FOLIO ---------- */
+#folioModal{
+  position:fixed;inset:0;z-index:3000;background:rgba(7,6,5,.86);backdrop-filter:blur(12px);
+  display:none;align-items:center;justify-content:center;padding:calc(16px + var(--st)) 16px calc(16px + var(--sb));
+  perspective:1200px;
+}
+#folioModal.open{display:flex}
+.folio-card{
+  width:100%;max-width:760px;max-height:92vh;overflow-y:auto;
+  background:var(--ink2);border:1px solid var(--gold);border-radius:20px;
+  display:grid;grid-template-columns:1fr;position:relative;
+  transform-origin:top center;animation:unfold .45s cubic-bezier(.22,1,.36,1);
+}
+@media(min-width:700px){.folio-card{grid-template-columns:1fr 1fr}}
+@keyframes unfold{from{transform:rotateX(-22deg) translateY(26px);opacity:0}to{transform:none;opacity:1}}
+.fl-img{aspect-ratio:1/1;background:#0a0908;overflow:hidden}
+.fl-img img{width:100%;height:100%;object-fit:cover;display:block}
+.fl-x{
+  position:absolute;top:12px;right:12px;z-index:5;width:36px;height:36px;border-radius:10px;
+  border:1px solid var(--line);background:rgba(11,10,9,.82);color:var(--paper);cursor:pointer;
+}
+.fl-body{padding:22px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+#flName{margin:0;font:italic 600 clamp(26px,6vw,34px)/1.08 var(--serif);text-transform:capitalize}
+.fl-desc{margin:0;font-size:13px;color:var(--muted);line-height:1.6}
+.fl-cfg{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.qty-box{display:inline-flex;align-items:center;gap:10px;padding:3px 8px;border-radius:8px;border:1px solid var(--line)}
+.qty-box button{width:24px;height:24px;border-radius:6px;border:0;background:rgba(255,255,255,.08);color:var(--paper);cursor:pointer}
+.fl-acts{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.fl-acts .f-btn{height:44px;width:100%;display:grid;place-items:center;text-decoration:none}
+
+/* ---------- BENTO BOX DRAWER ---------- */
+#boxDrawer{
+  position:fixed;inset:0;z-index:3200;background:rgba(7,6,5,.84);backdrop-filter:blur(10px);
+  display:none;align-items:flex-end;justify-content:center;padding:10px;
+}
+#boxDrawer.open{display:flex}
+.b-sheet{
+  width:100%;max-width:480px;max-height:80vh;background:var(--ink2);
+  border:1px solid var(--gold);border-radius:20px;overflow:hidden;
+  display:flex;flex-direction:column;animation:unfold .35s ease;
+}
+.b-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.b-head h3{margin:0;font:italic 600 22px/1 var(--serif);color:var(--gold)}
+.b-list{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.b-row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.b-row img{width:46px;height:46px;border-radius:8px;object-fit:cover;flex:none}
+.b-info{flex:1;min-width:0}
+.b-info strong{display:block;font-size:13.5px;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-info span{font-size:11px;color:var(--gold)}
+.b-qty{display:inline-flex;align-items:center;gap:6px}
+.b-qty button{width:26px;height:26px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--paper);cursor:pointer}
+.b-foot{padding:14px 16px calc(14px + var(--sb));border-top:1px solid var(--line);display:flex;gap:10px}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+
+<!-- Boot Hanko Seal -->
+<div id="bootSeal">
+  <div class="hanko"><span>C</span></div>
+  <div class="boot-h">CHOCO·AI</div>
+  <div class="boot-s">The Kintsugi Pavilion · AR</div>
+</div>
+
+<!-- Sliding Shoji Lattice Doors -->
+<div id="shojiDoors" aria-hidden="true">
+  <div class="shoji l"></div>
+  <div class="shoji r"></div>
+</div>
+
+<!-- Horizon-Line AR HUD -->
+<div id="arHud">
+  <div class="hud-top">
+    <div class="ink-chip">Choco·AI</div>
+    <div class="ink-stat"><span class="k-dot"></span><span id="statusText">Scanning</span></div>
+  </div>
+
+  <div id="horizon">
+    <span class="h-line t"></span><span class="h-line b"></span>
+    <span class="h-pillar l"></span><span class="h-pillar r"></span>
+    <div class="h-caption">Present your drive card</div>
+  </div>
+
+  <div class="hud-dock">
+    <button class="k-btn gold" id="openCatalogBtn">Open Pavilion</button>
+    <button class="k-btn" id="toggleButton">▶ Play Video</button>
+  </div>
+</div>
+
+<!-- THE KINTSUGI PAVILION -->
+<section id="pavilion" aria-hidden="true">
+  <!-- Animated Kintsugi Gold Veins -->
+  <svg id="kintsugiSvg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.2"/>
+        <stop offset="50%" stop-color="#F7E4A6" stop-opacity="0.95"/>
+        <stop offset="100%" stop-color="#D4AF37" stop-opacity="0.25"/>
+      </linearGradient>
+    </defs>
+    <path class="k-vein" d="M-20,220 L180,270 L310,190 L520,310 L690,240 L840,360 L1030,300"/>
+    <path class="k-vein" d="M310,190 L380,450 L260,640 L430,820 L390,1020"/>
+    <path class="k-vein" d="M690,240 L610,510 L760,690 L680,1020"/>
+  </svg>
+
+  <header class="p-head">
+    <div class="p-row">
+      <div class="p-brand">Choco·AI</div>
+      <div class="p-sp"></div>
+      <input type="search" id="sInp" class="p-search" placeholder="Search…" autocomplete="off" aria-label="Search chocolates">
+      <button class="p-ico" id="sBtn" aria-label="Search">
+        <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8"/><path d="M10.8 10.8L14.5 14.5"/></svg>
+      </button>
+      <button class="p-ico" id="modeBtn" aria-label="Switch Fan / Grid" title="Switch Fan / Grid">
+        <svg id="modeSvg" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>
+      </button>
+      <button class="p-ico" id="openBoxBtn" aria-label="Bento Box">
+        <svg viewBox="0 0 16 16"><path d="M2.5 5.5h11l-1 8h-9l-1-8z"/><path d="M5.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5"/></svg>
+        <span class="p-badge" id="pBadge">0</span>
+      </button>
+      <button class="p-ico" id="closeCatalogBtn" aria-label="Close">
+        <svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+    </div>
+    <nav class="p-cats" id="tabs" aria-label="Collections"></nav>
+  </header>
+
+  <!-- Mode 1: Folding Hand-Fan (Sensu) -->
+  <main id="fanView">
+    <div class="fan-arena" id="fanArena"></div>
+    <div class="fan-readout" id="fanReadout">
+      <div class="f-cat" id="fCat">Loading Pavilion…</div>
+      <h2 id="fName">Choco·AI</h2>
+      <div class="f-wts" id="fWts">
+        <button class="wt-b active" data-wt="250g">250g</button>
+        <button class="wt-b" data-wt="500g">500g</button>
+        <button class="wt-b" data-wt="1kg">1kg</button>
+      </div>
+      <div class="f-acts">
+        <button class="f-nav" id="prevBtn" aria-label="Previous">‹</button>
+        <button class="f-btn" id="btnFolio">Inspect</button>
+        <button class="f-btn gold" id="btnAddFan">+ Bento Box</button>
+        <button class="f-nav" id="nextBtn" aria-label="Next">›</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Mode 2: Bento Grid -->
+  <main id="gridView">
+    <div class="bento-grid" id="bentoGrid"></div>
+  </main>
+</section>
+
+<div id="toast">Added to Bento Box ✓</div>
+
+<!-- Origami Unfold Detail Folio -->
+<div id="folioModal" aria-hidden="true">
+  <div class="folio-card" role="dialog" aria-modal="true" aria-labelledby="flName">
+    <button class="fl-x" id="flClose" aria-label="Close">✕</button>
+    <div class="fl-img"><img id="flImg" alt=""></div>
+    <div class="fl-body">
+      <div class="f-cat" id="flCat"></div>
+      <h2 id="flName"></h2>
+      <p class="fl-desc">Handcrafted small-batch homemade chocolate. Select your pack weight and quantity to pack into your Bento Box or order directly.</p>
+      <div class="fl-cfg">
+        <div class="f-wts" id="flWts">
+          <button class="wt-b active" data-fwt="250g">250g</button>
+          <button class="wt-b" data-fwt="500g">500g</button>
+          <button class="wt-b" data-fwt="1kg">1kg</button>
+        </div>
+        <div class="qty-box">
+          <button id="qMinus" aria-label="Decrease">−</button>
+          <span id="qVal">1</span>
+          <button id="qPlus" aria-label="Increase">+</button>
+        </div>
+      </div>
+      <div class="fl-acts">
+        <button class="f-btn gold" id="flAdd">+ Pack into Bento Box</button>
+        <button class="f-btn" id="flOrder">Order on WhatsApp</button>
+        <a class="f-btn" id="flCall" href="tel:+917019743880">Call Store</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bento Box Drawer -->
+<div id="boxDrawer" aria-hidden="true">
+  <div class="b-sheet" role="dialog" aria-modal="true" aria-label="Bento Box">
+    <div class="b-head">
+      <h3>Your Bento Box</h3>
+      <button class="p-ico" id="closeBoxBtn" aria-label="Close">✕</button>
+    </div>
+    <div class="b-list" id="bList"></div>
+    <div class="b-foot">
+      <button class="f-btn" id="clearBoxBtn" style="flex:1">Clear</button>
+      <button class="f-btn gold" id="sendBoxBtn" style="flex:2">Order on WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<!-- A-Frame + MindAR Scene -->
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets>
+    <video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video>
+  </a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* Client-side inspect protection */
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e => {
+  if (e.key === "F12" || (e.ctrlKey && e.shiftKey && ["I","J","C"].includes(e.key.toUpperCase())) || (e.ctrlKey && e.key.toUpperCase() === "U")) e.preventDefault();
+});
+
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE";
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir": "1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH",
+  "classic-homemade": "1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet": "1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp",
+  "nuts-dry-fruit": "1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt",
+  "premium-luxury": "1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"
+};
+const CATEGORY_LABELS = {
+  "gift-souvenir": "Chocolate Gift & Souvenir Collection",
+  "classic-homemade": "Classic Homemade Chocolates",
+  "flavoured-gourmet": "Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit": "Nuts & Dry Fruit Chocolates",
+  "premium-luxury": "Premium & Luxury Chocolates"
+};
+const TAB_NAMES = {
+  "all": "All",
+  "gift-souvenir": "Gifts",
+  "classic-homemade": "Classic",
+  "flavoured-gourmet": "Flavoured",
+  "nuts-dry-fruit": "Nuts",
+  "premium-luxury": "Premium"
+};
+
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({
+        id: f.id,
+        name: cleanName(f.name),
+        category: slug,
+        categoryLabel: CATEGORY_LABELS[slug] || slug,
+        thumb: `https://drive.google.com/thumbnail?id=${f.id}&sz=w500`,
+        img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w1000`
+      }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items;
+  LOADED = true;
+  return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() {
+  const f = document.querySelector("#rawCameraFeed");
+  if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; }
+  if (f) f.srcObject = null;
+}
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed");
+  rawStarting = true;
+  try {
+    let s;
+    try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); }
+  finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), boot = $("#bootSeal"), sceneEl = $("a-scene");
+  const pavilion = $("#pavilion"), shojiDoors = $("#shojiDoors"), fanView = $("#fanView"), gridView = $("#gridView");
+  const fanArena = $("#fanArena"), bentoGrid = $("#bentoGrid"), tabsEl = $("#tabs"), sInp = $("#sInp");
+  const statusText = $("#statusText"), toast = $("#toast"), pBadge = $("#pBadge");
+  const folioModal = $("#folioModal"), boxDrawer = $("#boxDrawer");
+
+  let isPlaying = false, transitioning = false, loadedId = null;
+  let activeTab = "all", searchTerm = "", viewMode = "fan", filtered = [];
+  let selWeight = "250g", folioItem = null, folioWeight = "250g", folioQty = 1, toastTimer = 0;
+  const box = new Map(); // id_wt -> { item, weight, qty }
+
+  /* Sensu Hand-Fan Physics State */
+  let fanCards = [], curPos = 0, targetPos = 0, vel = 0, dragging = false, snapIdx = -1;
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  /* Preserve original video aspect ratio */
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight;
+    if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar >= 1) {
+      videoPlane.setAttribute("width", "1.1");
+      videoPlane.setAttribute("height", (1.1 / ar).toFixed(3));
+    } else {
+      videoPlane.setAttribute("height", "1.1");
+      videoPlane.setAttribute("width", (1.1 * ar).toFixed(3));
+    }
+  });
+
+  /* Ink-Wash Ripple Helper */
+  document.addEventListener("pointerdown", e => {
+    const btn = e.target.closest(".k-btn,.f-btn");
+    if (!btn) return;
+    const r = btn.getBoundingClientRect();
+    const rip = document.createElement("span");
+    rip.className = "ink-ripple";
+    const size = Math.max(r.width, r.height) * 0.5;
+    rip.style.width = rip.style.height = size + "px";
+    rip.style.left = (e.clientX - r.left - size / 2) + "px";
+    rip.style.top = (e.clientY - r.top - size / 2) + "px";
+    btn.appendChild(rip);
+    setTimeout(() => rip.remove(), 620);
+  });
+
+  /* Redraw Kintsugi Gold Veins */
+  function redrawVeins() {
+    const veins = document.querySelectorAll(".k-vein");
+    veins.forEach(v => v.classList.remove("drawn"));
+    requestAnimationFrame(() => requestAnimationFrame(() => veins.forEach(v => v.classList.add("drawn"))));
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 1500);
+  }
+
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  const sendSingle = (it, wt, qty) => wa(`Hello, I would like to order:\n• ${it.name} — ${wt} × ${qty} (${it.categoryLabel})\nPhoto: https://drive.google.com/file/d/${it.id}/view`);
+  const sendBox = () => {
+    if (!box.size) return;
+    const lines = [...box.values()].map((e, i) => `${i + 1}. ${e.item.name} — ${e.weight} × ${e.qty} (${e.item.categoryLabel})\n   https://drive.google.com/file/d/${e.item.id}/view`);
+    wa(`Hello, here is my Choco·AI Bento Box:\n\n${lines.join("\n")}\n\nPlease confirm availability and total price.`);
+  };
+
+  function addToBox(it, wt, qty = 1) {
+    if (!it) return;
+    const key = `${it.id}_${wt}`;
+    const ex = box.get(key);
+    box.set(key, { item: it, weight: wt, qty: ex ? ex.qty + qty : qty });
+    syncBox();
+    showToast(`Added ${it.name} (${wt}) ✓`);
+    if (navigator.vibrate) navigator.vibrate(14);
+  }
+
+  function syncBox() {
+    const entries = [...box.entries()];
+    const total = entries.reduce((sum, [, e]) => sum + e.qty, 0);
+    pBadge.textContent = String(total);
+    pBadge.classList.remove("show");
+    if (total > 0) { void pBadge.offsetWidth; pBadge.classList.add("show"); }
+
+    const listEl = $("#bList");
+    if (!entries.length) {
+      listEl.innerHTML = `<div style="text-align:center;padding:34px 16px;color:var(--muted)">Your Bento Box is empty.</div>`;
+    } else {
+      listEl.innerHTML = entries.map(([key, e]) => `
+        <div class="b-row">
+          <img src="${e.item.thumb}" alt="" referrerpolicy="no-referrer">
+          <div class="b-info"><strong>${esc(e.item.name)}</strong><span>${e.weight} · ${esc(TAB_NAMES[e.item.category] || e.item.category)}</span></div>
+          <div class="b-qty">
+            <button data-dec="${key}" aria-label="Decrease">−</button>
+            <span>${e.qty}</span>
+            <button data-inc="${key}" aria-label="Increase">+</button>
+          </div>
+        </div>`).join("");
+    }
+  }
+
+  /* ===== RENDER FAN & BENTO GRID ===== */
+  function rebuildCatalog() {
+    const q = searchTerm.toLowerCase();
+    filtered = CATALOG_ITEMS.filter(i =>
+      (activeTab === "all" || i.category === activeTab) &&
+      (!q || i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q))
+    );
+    curPos = targetPos = vel = 0;
+    snapIdx = -1;
+
+    if (!LOADED) {
+      fanArena.innerHTML = `<div class="empty-msg"><strong>Opening Pavilion…</strong>Fetching handcrafted chocolates</div>`;
+      bentoGrid.innerHTML = `<div class="empty-msg" style="grid-column:1/-1"><strong>Opening Pavilion…</strong>Fetching handcrafted chocolates</div>`;
+      $("#fanReadout").style.visibility = "hidden";
+      fanCards = [];
+      return;
+    }
+    if (!filtered.length) {
+      const m = `<div class="empty-msg" style="grid-column:1/-1"><strong>No Matches</strong>Try another keyword or collection</div>`;
+      fanArena.innerHTML = m;
+      bentoGrid.innerHTML = m;
+      $("#fanReadout").style.visibility = "hidden";
+      fanCards = [];
+      return;
+    }
+
+    $("#fanReadout").style.visibility = "visible";
+
+    // Build Sensu Fan Cards
+    fanArena.innerHTML = filtered.map((it, i) => `
+      <article class="fan-card" data-idx="${i}" data-id="${it.id}">
+        <span class="fan-num">${String(i + 1).padStart(2, "0")}</span>
+        <img src="${it.thumb}" alt="${esc(it.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+      </article>`).join("");
+    fanCards = [...fanArena.querySelectorAll(".fan-card")];
+
+    // Build Bento Grid Cards
+    bentoGrid.innerHTML = filtered.map(it => `
+      <article class="g-card" data-open="${it.id}">
+        <div class="g-img">
+          <img src="${it.thumb}" alt="${esc(it.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <button class="g-add" data-qadd="${it.id}" aria-label="Quick add">+</button>
+        </div>
+        <div class="g-info">
+          <div class="g-cat">${esc(TAB_NAMES[it.category] || it.category)}</div>
+          <div class="g-name">${esc(it.name)}</div>
+        </div>
+      </article>`).join("");
+
+    updateFanReadout(0);
+    renderFanFrame();
+  }
+
+  function updateFanReadout(idx) {
+    if (!filtered.length) return;
+    const norm = ((idx % filtered.length) + filtered.length) % filtered.length;
+    if (norm === snapIdx) return;
+    snapIdx = norm;
+    const it = filtered[norm];
+    $("#fCat").textContent = `${String(norm + 1).padStart(2, "0")} / ${String(filtered.length).padStart(2, "0")} · ${it.categoryLabel}`;
+    $("#fName").textContent = it.name;
+  }
+
+  function renderFanFrame() {
+    const n = fanCards.length;
+    if (!n) return;
+    fanCards.forEach((card, i) => {
+      let diff = i - curPos;
+      if (n > 2) {
+        while (diff > n / 2) diff -= n;
+        while (diff < -n / 2) diff += n;
+      }
+      const abs = Math.abs(diff);
+      card.classList.toggle("active", abs < 0.35);
+
+      if (abs > 3.6) {
+        card.style.opacity = "0";
+        card.style.pointerEvents = "none";
+        return;
+      }
+
+      const angle = diff * 15;
+      const liftY = abs * 16 - (abs < 0.5 ? (1 - abs * 2) * 14 : 0);
+      const scale = Math.max(0.76, 1 - abs * 0.08);
+      const opacity = Math.max(0.24, 1 - abs * 0.24);
+
+      card.style.zIndex = String(Math.round(50 - abs * 10));
+      card.style.opacity = opacity.toFixed(3);
+      card.style.pointerEvents = "auto";
+      card.style.transform = `translate3d(0, ${liftY.toFixed(1)}px, 0) rotate(${angle.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+    });
+  }
+
+  function fanLoop() {
+    if (pavilion.classList.contains("open") && viewMode === "fan" && fanCards.length) {
+      if (!dragging) {
+        targetPos += vel;
+        vel *= 0.88;
+        if (Math.abs(vel) < 0.004) {
+          vel = 0;
+          const snapped = Math.round(targetPos);
+          targetPos += (snapped - targetPos) * 0.15;
+          updateFanReadout(snapped);
+        }
+      }
+      curPos += (targetPos - curPos) * 0.17;
+      renderFanFrame();
+    }
+    requestAnimationFrame(fanLoop);
+  }
+
+  /* Fan Drag / Swipe / Wheel */
+  let lastX = 0, moved = 0;
+  fanArena.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; moved = 0; vel = 0; });
+  window.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    lastX = e.clientX;
+    moved += Math.abs(dx);
+    const step = -dx / 170;
+    targetPos += step;
+    vel = step * 0.6;
+  });
+  window.addEventListener("pointerup", e => {
+    if (!dragging) return;
+    dragging = false;
+    if (moved < 10) {
+      const card = e.target.closest && e.target.closest(".fan-card");
+      if (card) {
+        const idx = Number(card.dataset.idx);
+        const curSnap = ((Math.round(targetPos) % filtered.length) + filtered.length) % filtered.length;
+        if (idx === curSnap) openFolio(filtered[idx]);
+        else {
+          let diff = idx - curSnap;
+          if (diff > filtered.length / 2) diff -= filtered.length;
+          if (diff < -filtered.length / 2) diff += filtered.length;
+          targetPos = Math.round(targetPos) + diff;
+        }
+      }
+    }
+  });
+  fanArena.addEventListener("wheel", e => {
+    e.preventDefault();
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    targetPos += d * 0.003;
+  }, { passive: false });
+
+  $("#prevBtn").addEventListener("click", () => { targetPos = Math.round(targetPos) - 1; });
+  $("#nextBtn").addEventListener("click", () => { targetPos = Math.round(targetPos) + 1; });
+  $("#fWts").addEventListener("click", e => {
+    const b = e.target.closest("[data-wt]");
+    if (!b) return;
+    selWeight = b.dataset.wt;
+    $("#fWts").querySelectorAll(".wt-b").forEach(x => x.classList.toggle("active", x === b));
+  });
+  $("#btnFolio").addEventListener("click", () => { if (filtered[snapIdx]) openFolio(filtered[snapIdx]); });
+  $("#btnAddFan").addEventListener("click", () => { if (filtered[snapIdx]) addToBox(filtered[snapIdx], selWeight, 1); });
+
+  /* Grid Clicks */
+  bentoGrid.addEventListener("click", e => {
+    const qBtn = e.target.closest("[data-qadd]");
+    if (qBtn) {
+      e.stopPropagation();
+      const it = CATALOG_ITEMS.find(i => i.id === qBtn.dataset.qadd);
+      if (it) addToBox(it, "250g", 1);
+      return;
+    }
+    const card = e.target.closest("[data-open]");
+    if (card) openFolio(CATALOG_ITEMS.find(i => i.id === card.dataset.open));
+  });
+
+  /* Switch Fan / Grid Mode */
+  $("#modeBtn").addEventListener("click", () => {
+    viewMode = viewMode === "fan" ? "grid" : "fan";
+    fanView.classList.toggle("hidden", viewMode === "grid");
+    gridView.classList.toggle("show", viewMode === "grid");
+    $("#modeBtn").classList.toggle("active", viewMode === "grid");
+  });
+
+  /* Origami Unfold Detail Folio */
+  function openFolio(it) {
+    if (!it) return;
+    folioItem = it;
+    folioWeight = selWeight;
+    folioQty = 1;
+    $("#flImg").src = it.img; $("#flImg").alt = it.name;
+    $("#flName").textContent = it.name; $("#flCat").textContent = it.categoryLabel;
+    $("#flCall").setAttribute("href", "tel:" + STORE_PHONE);
+    $("#qVal").textContent = "1";
+    $("#flWts").querySelectorAll(".wt-b").forEach(b => b.classList.toggle("active", b.dataset.fwt === folioWeight));
+    folioModal.classList.add("open");
+    folioModal.setAttribute("aria-hidden", "false");
+  }
+  function closeFolio() {
+    folioModal.classList.remove("open");
+    folioModal.setAttribute("aria-hidden", "true");
+    folioItem = null;
+  }
+  $("#flClose").addEventListener("click", closeFolio);
+  folioModal.addEventListener("click", e => { if (e.target === folioModal) closeFolio(); });
+  $("#flWts").addEventListener("click", e => {
+    const b = e.target.closest("[data-fwt]");
+    if (!b) return;
+    folioWeight = b.dataset.fwt;
+    $("#flWts").querySelectorAll(".wt-b").forEach(x => x.classList.toggle("active", x === b));
+  });
+  $("#qMinus").addEventListener("click", () => { if (folioQty > 1) $("#qVal").textContent = String(--folioQty); });
+  $("#qPlus").addEventListener("click", () => { if (folioQty < 20) $("#qVal").textContent = String(++folioQty); });
+  $("#flAdd").addEventListener("click", () => {
+    if (!folioItem) return;
+    addToBox(folioItem, folioWeight, folioQty);
+    closeFolio();
+  });
+  $("#flOrder").addEventListener("click", () => { if (folioItem) sendSingle(folioItem, folioWeight, folioQty); });
+
+  /* Box Drawer */
+  $("#openBoxBtn").addEventListener("click", () => { boxDrawer.classList.add("open"); boxDrawer.setAttribute("aria-hidden", "false"); });
+  $("#closeBoxBtn").addEventListener("click", () => { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); });
+  boxDrawer.addEventListener("click", e => { if (e.target === boxDrawer) { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); } });
+  $("#bList").addEventListener("click", e => {
+    const inc = e.target.closest("[data-inc]"), dec = e.target.closest("[data-dec]");
+    if (inc) { const entry = box.get(inc.dataset.inc); if (entry) { entry.qty++; syncBox(); } }
+    if (dec) {
+      const key = dec.dataset.dec, entry = box.get(key);
+      if (entry) { entry.qty > 1 ? entry.qty-- : box.delete(key); syncBox(); }
+    }
+  });
+  $("#clearBoxBtn").addEventListener("click", () => { box.clear(); syncBox(); boxDrawer.classList.remove("open"); });
+  $("#sendBoxBtn").addEventListener("click", sendBox);
+
+  /* Tabs & Search */
+  tabsEl.innerHTML = Object.keys(TAB_NAMES).map(k => `<button class="c-tab${k === "all" ? " active" : ""}" data-t="${k}">${TAB_NAMES[k]}</button>`).join("");
+  tabsEl.addEventListener("click", e => {
+    const b = e.target.closest(".c-tab");
+    if (!b || b.dataset.t === activeTab) return;
+    activeTab = b.dataset.t;
+    tabsEl.querySelectorAll(".c-tab").forEach(x => x.classList.toggle("active", x === b));
+    redrawVeins();
+    rebuildCatalog();
+  });
+  $("#sBtn").addEventListener("click", () => {
+    const on = sInp.classList.toggle("show");
+    if (on) sInp.focus();
+    else if (searchTerm) { sInp.value = ""; searchTerm = ""; rebuildCatalog(); }
+  });
+  let sTimer = 0;
+  sInp.addEventListener("input", e => {
+    clearTimeout(sTimer);
+    sTimer = setTimeout(() => { searchTerm = e.target.value.trim(); rebuildCatalog(); }, 200);
+  });
+
+  document.addEventListener("keydown", e => {
+    if (!pavilion.classList.contains("open")) return;
+    if (e.key === "Escape") {
+      if (folioModal.classList.contains("open")) closeFolio();
+      else if (boxDrawer.classList.contains("open")) boxDrawer.classList.remove("open");
+      else closeCatalog();
+    } else if (viewMode === "fan" && !folioModal.classList.contains("open") && !boxDrawer.classList.contains("open")) {
+      if (e.key === "ArrowLeft") targetPos = Math.round(targetPos) - 1;
+      if (e.key === "ArrowRight") targetPos = Math.round(targetPos) + 1;
+    }
+  });
+
+  rebuildCatalog();
+  syncBox();
+  requestAnimationFrame(fanLoop);
+  await fetchDriveCatalog();
+  rebuildCatalog();
+
+  /* ===== SHOJI DOORS TRANSITION + AR CAMERA PAUSE/RESUME ===== */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed();
+    if (arBusy || !arRunning) return;
+    const ar = getAr();
+    if (!ar || !ar.video) return;
+    arBusy = true;
+    try {
+      ar.stop();
+      document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); });
+      arRunning = false;
+    } catch (e) { console.warn("Could not stop AR camera:", e); }
+    arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return;
+    const ar = getAr();
+    if (!ar) return;
+    arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); }
+    arBusy = false;
+    startRawCameraFeed();
+  }
+
+  function runShoji(midFn) {
+    shojiDoors.classList.add("closed");
+    setTimeout(() => {
+      midFn();
+      shojiDoors.classList.remove("closed");
+    }, 450);
+  }
+
+  function openCatalog() {
+    if (transitioning) return;
+    transitioning = true;
+    if (!videoEl.paused) videoEl.pause();
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    runShoji(() => {
+      document.body.classList.add("pavilion-open");
+      pavilion.classList.add("open");
+      pavilion.setAttribute("aria-hidden", "false");
+      redrawVeins();
+      pauseCamera();
+    });
+    if (navigator.vibrate) navigator.vibrate(14);
+    setTimeout(() => { transitioning = false; }, 950);
+  }
+  function closeCatalog() {
+    if (transitioning || !pavilion.classList.contains("open")) return;
+    transitioning = true;
+    closeFolio();
+    boxDrawer.classList.remove("open");
+    runShoji(() => {
+      pavilion.classList.remove("open");
+      pavilion.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("pavilion-open");
+      resumeCamera();
+    });
+    setTimeout(() => { transitioning = false; }, 950);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog);
+  $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Boot Dismiss */
+  let booted = false;
+  function dismissBoot() {
+    if (booted) return;
+    booted = true;
+    boot.classList.add("done");
+    setTimeout(() => { boot.style.display = "none"; clearInterval(uiKiller); }, 750);
+  }
+  sceneEl.addEventListener("arReady", dismissBoot);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissBoot(); });
+  const watcher = setInterval(() => {
+    const f = document.querySelector("video.mindar-camera, video[autoplay]");
+    if (f && f.readyState >= 2 && !f.paused) { dismissBoot(); clearInterval(watcher); }
+  }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissBoot(); }, 6000);
+
+  /* Target Found / Lost */
+  const showPlane = on => {
+    target.object3D.visible = on;
+    target.setAttribute("visible", String(on));
+    if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); }
+  };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    statusText.textContent = "Locked";
+    if (!loadedId) {
+      const id = await getLatestVideoId();
+      if (id) {
+        loadedId = id;
+        videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`;
+        videoEl.load();
+      }
+    }
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    showPlane(true);
+  });
+  target.addEventListener("targetLost", () => {
+    document.body.classList.remove("found");
+    statusText.textContent = "Scanning";
+    closeCatalog();
+    if (!videoEl.paused) videoEl.pause();
+    showPlane(false);
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+  });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) {
+        videoEl.muted = false;
+        await videoEl.play();
+        toggleButton.textContent = "⏸ Pause Video";
+        isPlaying = true;
+        showPlane(true);
+      } else {
+        videoEl.pause();
+        toggleButton.textContent = "▶ Play Video";
+        isPlaying = false;
+      }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
