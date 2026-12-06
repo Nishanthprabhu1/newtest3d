@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#080607">
+<title>CHOCO·AI — The Atelier Monograph</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{
+  --bg:#080607;
+  --surface:#120f10;
+  --surface2:#1a1517;
+  --gold:#D4AF37;
+  --gold-hi:#F7E5A8;
+  --gold-dim:rgba(212,175,55,.26);
+  --line:rgba(212,175,55,.18);
+  --alabaster:#FAF6F0;
+  --muted:#9E948C;
+  --mint:#46E69E;
+  --serif:'Cormorant Garamond',Georgia,serif;
+  --sans:'Plus Jakarta Sans',system-ui,sans-serif;
+  --st:env(safe-area-inset-top,0px);
+  --sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--alabaster);font:400 14px/1.45 var(--sans);user-select:none;-webkit-user-select:none}
+button,input{font-family:inherit}
+:focus-visible{outline:1.5px solid var(--gold);outline-offset:2px}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+
+/* Camera & AR */
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.mono-open a-scene,body.mono-open #rawCameraFeed{filter:blur(16px) brightness(.16);pointer-events:none;transition:filter .55s ease}
+
+/* ---------- Boot Monogram ---------- */
+#bootScreen{
+  position:fixed;inset:0;z-index:99999;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  transition:opacity .7s ease,visibility .7s ease;
+}
+#bootScreen.done{opacity:0;visibility:hidden;pointer-events:none}
+.boot-frame{
+  width:78px;height:96px;border:1px solid var(--gold);display:grid;place-items:center;
+  position:relative;overflow:hidden;
+}
+.boot-frame::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(120deg,transparent 25%,rgba(247,229,168,.35) 50%,transparent 75%);
+  transform:translateX(-120%);animation:foilSweep 2s ease-in-out infinite;
+}
+@keyframes foilSweep{100%{transform:translateX(120%)}}
+.boot-frame span{font:italic 600 40px/1 var(--serif);color:var(--gold)}
+.boot-title{font:600 14px/1 var(--sans);letter-spacing:.34em;text-transform:uppercase;color:var(--alabaster)}
+.boot-sub{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);opacity:.8}
+
+/* ---------- Sweeping Gold Light Bar ---------- */
+#lightSweep{
+  position:fixed;inset:0;z-index:2600;pointer-events:none;opacity:0;
+  background:linear-gradient(110deg,transparent 35%,rgba(247,229,168,.28) 50%,transparent 65%);
+  transform:translateX(-100%);
+}
+#lightSweep.run{opacity:1;animation:sweepAcross .75s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes sweepAcross{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+
+/* ---------- Architectural AR HUD ---------- */
+#arHud{position:fixed;inset:0;z-index:500;pointer-events:none;transition:opacity .35s ease}
+body.mono-open #arHud{opacity:0;pointer-events:none}
+
+.hud-top{
+  position:absolute;top:max(14px,var(--st));left:16px;right:16px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.hud-logo{
+  padding:8px 14px;background:rgba(8,6,7,.76);border:1px solid var(--line);
+  backdrop-filter:blur(12px);font:italic 600 19px/1 var(--serif);color:var(--gold);
+}
+.hud-pill{
+  display:inline-flex;align-items:center;gap:8px;padding:8px 13px;
+  background:rgba(8,6,7,.76);border:1px solid var(--line);backdrop-filter:blur(12px);
+  font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
+}
+.h-led{width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold);animation:ledB 1.5s infinite}
+body.found .h-led{background:var(--mint);box-shadow:0 0 10px var(--mint);animation:none}
+@keyframes ledB{50%{opacity:.25}}
+
+/* Architectural Frame Guide */
+#archFrame{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(74vw,290px);height:min(48vw,190px);
+  border:1px solid rgba(212,175,55,.35);
+  transition:opacity .35s ease,transform .4s ease;
+}
+body.found #archFrame{opacity:0;transform:translate(-50%,-50%) scale(1.1)}
+#archFrame::before,#archFrame::after{
+  content:"";position:absolute;left:50%;width:1px;height:14px;background:var(--gold);transform:translateX(-50%);
+}
+#archFrame::before{top:-7px}#archFrame::after{bottom:-7px}
+.arch-cap{
+  position:absolute;left:0;right:0;bottom:-38px;text-align:center;
+  font:italic 500 21px/1 var(--serif);color:var(--alabaster);text-shadow:0 2px 12px #000;
+}
+
+.hud-dock{
+  position:absolute;bottom:max(22px,var(--sb));left:16px;right:16px;
+  display:flex;justify-content:center;gap:10px;pointer-events:auto;
+}
+.m-btn{
+  height:50px;padding:0 26px;border:1px solid var(--gold);
+  background:rgba(8,6,7,.84);color:var(--alabaster);backdrop-filter:blur(12px);
+  font:600 11px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;
+  display:inline-flex;align-items:center;gap:10px;cursor:pointer;
+  transition:transform .2s cubic-bezier(.34,1.56,.64,1);
+}
+.m-btn.gold{background:linear-gradient(135deg,var(--gold-hi),var(--gold));border-color:transparent;color:#080607}
+.m-btn:active{transform:scale(.95)}
+#toggleButton{display:none}
+body.found #toggleButton{display:inline-flex}
+
+/* ---------- THE ATELIER MONOGRAPH (Split-Stage Catalog) ---------- */
+#monograph{
+  position:fixed;inset:0;z-index:2000;background:var(--bg);
+  display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transform:perspective(1200px) rotateX(8deg) scale(.95);
+  transform-origin:center bottom;
+  transition:opacity .45s ease,transform .62s cubic-bezier(.22,1,.36,1),visibility .45s ease;
+}
+#monograph.open{
+  opacity:1;visibility:visible;pointer-events:auto;
+  transform:perspective(1200px) rotateX(0deg) scale(1);
+}
+
+/* Header */
+.mn-head{
+  padding:calc(10px + var(--st)) 16px 10px;
+  border-bottom:1px solid var(--line);background:rgba(8,6,7,.92);z-index:20;
+}
+.mn-row{display:flex;align-items:center;gap:8px;max-width:1200px;margin:0 auto}
+.mn-brand{font:italic 600 24px/1 var(--serif);color:var(--gold)}
+.mn-sp{flex:1}
+.mn-search{
+  width:0;opacity:0;height:36px;padding:0;border:0;border-bottom:1px solid var(--gold);
+  background:transparent;color:var(--alabaster);font-size:13px;outline:0;
+  transition:width .35s ease,opacity .25s ease;
+}
+.mn-search.show{width:min(40vw,200px);opacity:1;padding:0 6px}
+.mn-ico{
+  width:38px;height:38px;border:1px solid var(--line);background:var(--surface);
+  color:var(--alabaster);display:grid;place-items:center;cursor:pointer;position:relative;
+  transition:border-color .2s,color .2s;
+}
+.mn-ico:hover{border-color:var(--gold);color:var(--gold)}
+.mn-ico svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+.mn-badge{
+  position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 4px;
+  background:var(--gold);color:#080607;font:700 10px/19px var(--sans);text-align:center;
+  display:none;
+}
+.mn-badge.show{display:block;animation:popB .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popB{0%{transform:scale(.4)}100%{transform:scale(1)}}
+
+/* Category Tabs */
+.mn-cats{
+  display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;
+  max-width:1200px;margin:10px auto 0;padding-bottom:2px;
+}
+.mn-cats::-webkit-scrollbar{display:none}
+.c-tab{
+  flex:none;background:none;border:0;padding:4px 0;color:var(--muted);
+  font:600 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+  cursor:pointer;position:relative;transition:color .2s;
+}
+.c-tab.active{color:var(--gold)}
+.c-tab.active::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:1px;background:var(--gold)}
+
+/* ===== SPLIT-STAGE LAYOUT ===== */
+.mn-split{
+  flex:1;min-height:0;display:flex;flex-direction:column;
+  max-width:1200px;width:100%;margin:0 auto;
+}
+@media(min-width:860px){
+  .mn-split{flex-direction:row}
+}
+
+/* Live Showcase Pedestal (Top on Mobile, Left on Desktop) */
+.pedestal{
+  position:relative;flex:none;height:44vh;min-height:270px;
+  border-bottom:1px solid var(--line);background:var(--surface);
+  overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;
+}
+@media(min-width:860px){
+  .pedestal{height:auto;flex:1.1;border-bottom:0;border-right:1px solid var(--line)}
+}
+
+.ped-media{
+  position:absolute;inset:0;overflow:hidden;cursor:zoom-in;
+}
+.ped-media img{
+  width:100%;height:100%;object-fit:cover;display:block;
+  transition:transform .7s cubic-bezier(.22,1,.36,1),clip-path .55s cubic-bezier(.77,0,.18,1);
+}
+.ped-media.wipe img{clip-path:inset(0 0 100% 0);transform:scale(1.08)}
+.ped-grad{
+  position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(8,6,7,.15) 0%,rgba(8,6,7,.94) 100%);
+}
+.ped-content{
+  position:relative;z-index:5;padding:16px 18px;
+  display:flex;flex-direction:column;gap:8px;
+}
+.ped-cat{font:600 10px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+#pedName{margin:0;font:italic 600 clamp(26px,6vw,38px)/1.04 var(--serif);color:var(--alabaster);text-transform:capitalize}
+.ped-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:2px}
+.wt-group{display:flex;gap:5px}
+.wt-b{
+  height:30px;padding:0 11px;border:1px solid rgba(250,246,240,.25);
+  background:rgba(8,6,7,.6);color:var(--alabaster);font:600 11px/1 var(--sans);
+  cursor:pointer;transition:all .2s;
+}
+.wt-b.active{background:var(--gold);border-color:var(--gold);color:#080607}
+.ped-acts{display:flex;gap:8px}
+.p-act{
+  height:36px;padding:0 14px;border:1px solid var(--gold);background:rgba(8,6,7,.75);
+  color:var(--alabaster);font:600 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;
+  cursor:pointer;transition:transform .18s;
+}
+.p-act.gold{background:linear-gradient(135deg,var(--gold-hi),var(--gold));border-color:transparent;color:#080607}
+.p-act:active{transform:scale(.95)}
+
+/* Kinetic Index List (Bottom on Mobile, Right on Desktop) */
+.index-pane{
+  flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:8px 0 calc(20px + var(--sb));
+}
+.idx-item{
+  display:flex;align-items:center;gap:14px;padding:12px 18px;
+  border-bottom:1px solid rgba(212,175,55,.09);cursor:pointer;
+  transition:background .25s ease,padding-left .25s ease;
+}
+.idx-item:hover{background:rgba(212,175,55,.05)}
+.idx-item.active{
+  background:linear-gradient(90deg,rgba(212,175,55,.16),transparent);
+  border-left:3px solid var(--gold);padding-left:15px;
+}
+.idx-num{font:600 11px/1 var(--sans);letter-spacing:.14em;color:var(--gold);width:24px;flex:none}
+.idx-thumb{width:46px;height:46px;object-fit:cover;flex:none;border:1px solid var(--line)}
+.idx-txt{flex:1;min-width:0}
+.idx-name{font:italic 600 20px/1.1 var(--serif);color:var(--alabaster);text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idx-cat{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.idx-plus{
+  width:34px;height:34px;border:1px solid var(--line);background:var(--surface);
+  color:var(--gold);font-size:17px;display:grid;place-items:center;cursor:pointer;flex:none;
+}
+.idx-plus:active{transform:scale(.88)}
+
+.empty-idx{text-align:center;padding:42px 20px;color:var(--muted)}
+.empty-idx strong{display:block;font:italic 600 26px var(--serif);color:var(--gold);margin-bottom:6px}
+
+/* Toast */
+#toast{
+  position:fixed;top:calc(62px + var(--st));left:50%;transform:translate(-50%,-16px);
+  z-index:3500;padding:8px 16px;background:var(--gold);color:#080607;
+  font:700 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;
+  opacity:0;pointer-events:none;transition:all .3s ease;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- FULL-SCREEN PHOTO LIGHTBOX ---------- */
+#lightbox{
+  position:fixed;inset:0;z-index:3100;background:rgba(5,4,5,.94);backdrop-filter:blur(12px);
+  display:none;align-items:center;justify-content:center;padding:20px;
+}
+#lightbox.open{display:flex}
+#lightbox img{max-width:100%;max-height:82vh;object-fit:contain;border:1px solid var(--gold);box-shadow:0 24px 70px rgba(0,0,0,.85)}
+.lb-x{
+  position:fixed;top:calc(14px + var(--st));right:16px;width:40px;height:40px;
+  border:1px solid var(--gold);background:rgba(8,6,7,.85);color:var(--alabaster);cursor:pointer;
+}
+
+/* ---------- BOX DRAWER ---------- */
+#boxDrawer{
+  position:fixed;inset:0;z-index:3200;background:rgba(5,4,5,.84);backdrop-filter:blur(10px);
+  display:none;align-items:flex-end;justify-content:center;padding:10px;
+}
+#boxDrawer.open{display:flex}
+.b-sheet{
+  width:100%;max-width:480px;max-height:80vh;background:var(--surface);
+  border:1px solid var(--gold);display:flex;flex-direction:column;
+  animation:upIn .3s ease;
+}
+@keyframes upIn{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.b-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.b-head h3{margin:0;font:italic 600 22px/1 var(--serif);color:var(--gold)}
+.b-list{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.b-row{display:flex;align-items:center;gap:12px;padding:10px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.b-row img{width:46px;height:46px;object-fit:cover;flex:none}
+.b-info{flex:1;min-width:0}
+.b-info strong{display:block;font-size:13.5px;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-info span{font-size:11px;color:var(--gold)}
+.b-qty{display:inline-flex;align-items:center;gap:6px}
+.b-qty button{width:26px;height:26px;border:1px solid var(--line);background:none;color:var(--alabaster);cursor:pointer}
+.b-foot{padding:14px 16px calc(14px + var(--sb));border-top:1px solid var(--line);display:flex;gap:10px}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+
+<!-- Boot Monogram -->
+<div id="bootScreen">
+  <div class="boot-frame"><span>C</span></div>
+  <div class="boot-title">Choco·AI</div>
+  <div class="boot-sub">The Atelier Monograph · AR</div>
+</div>
+
+<!-- Sweeping Gold Light Bar -->
+<div id="lightSweep" aria-hidden="true"></div>
+
+<!-- Architectural AR HUD -->
+<div id="arHud">
+  <div class="hud-top">
+    <div class="hud-logo">Choco·AI</div>
+    <div class="hud-pill"><span class="h-led"></span><span id="statusText">Scanning</span></div>
+  </div>
+
+  <div id="archFrame">
+    <div class="arch-cap">Present your drive card</div>
+  </div>
+
+  <div class="hud-dock">
+    <button class="m-btn gold" id="openCatalogBtn">Open Monograph</button>
+    <button class="m-btn" id="toggleButton">▶ Play Video</button>
+  </div>
+</div>
+
+<!-- THE ATELIER MONOGRAPH -->
+<section id="monograph" aria-hidden="true">
+  <header class="mn-head">
+    <div class="mn-row">
+      <div class="mn-brand">Choco·AI</div>
+      <div class="mn-sp"></div>
+      <input type="search" id="sInp" class="mn-search" placeholder="Search…" autocomplete="off" aria-label="Search chocolates">
+      <button class="mn-ico" id="sBtn" aria-label="Search">
+        <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8"/><path d="M10.8 10.8L14.5 14.5"/></svg>
+      </button>
+      <button class="mn-ico" id="openBoxBtn" aria-label="Tasting Box">
+        <svg viewBox="0 0 16 16"><path d="M2.5 5.5h11l-1 8h-9l-1-8z"/><path d="M5.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5"/></svg>
+        <span class="mn-badge" id="mnBadge">0</span>
+      </button>
+      <button class="mn-ico" id="closeCatalogBtn" aria-label="Close">
+        <svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+    </div>
+    <nav class="mn-cats" id="tabs" aria-label="Collections"></nav>
+  </header>
+
+  <div class="mn-split">
+    <!-- Live Showcase Pedestal -->
+    <div class="pedestal">
+      <div class="ped-media" id="pedMedia"><img id="pedImg" alt=""></div>
+      <div class="ped-grad"></div>
+      <div class="ped-content">
+        <div class="ped-cat" id="pedCat">Loading Collection…</div>
+        <h2 id="pedName">Choco·AI</h2>
+        <div class="ped-bar">
+          <div class="wt-group" id="wtGroup">
+            <button class="wt-b active" data-wt="250g">250g</button>
+            <button class="wt-b" data-wt="500g">500g</button>
+            <button class="wt-b" data-wt="1kg">1kg</button>
+          </div>
+          <div class="ped-acts">
+            <button class="p-act gold" id="pedAdd">+ Box</button>
+            <button class="p-act" id="pedOrder">WhatsApp</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kinetic Index List -->
+    <div class="index-pane" id="indexPane"></div>
+  </div>
+</section>
+
+<div id="toast">Added to Box ✓</div>
+
+<!-- Full-Screen Photo Lightbox -->
+<div id="lightbox" aria-hidden="true">
+  <button class="lb-x" id="lbClose" aria-label="Close">✕</button>
+  <img id="lbImg" alt="">
+</div>
+
+<!-- Tasting Box Drawer -->
+<div id="boxDrawer" aria-hidden="true">
+  <div class="b-sheet" role="dialog" aria-modal="true" aria-label="Tasting Box">
+    <div class="b-head">
+      <h3>Your Tasting Box</h3>
+      <button class="mn-ico" id="closeBoxBtn" aria-label="Close">✕</button>
+    </div>
+    <div class="b-list" id="bList"></div>
+    <div class="b-foot">
+      <a class="p-act" id="callBtn" href="tel:+917019743880" style="flex:1;display:grid;place-items:center;text-decoration:none">Call</a>
+      <button class="p-act" id="clearBoxBtn" style="flex:1">Clear</button>
+      <button class="p-act gold" id="sendBoxBtn" style="flex:2">Order Box</button>
+    </div>
+  </div>
+</div>
+
+<!-- A-Frame + MindAR Scene -->
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets>
+    <video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video>
+  </a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* Client-side inspect protection */
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e => {
+  if (e.key === "F12" || (e.ctrlKey && e.shiftKey && ["I","J","C"].includes(e.key.toUpperCase())) || (e.ctrlKey && e.key.toUpperCase() === "U")) e.preventDefault();
+});
+
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE";
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir": "1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH",
+  "classic-homemade": "1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet": "1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp",
+  "nuts-dry-fruit": "1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt",
+  "premium-luxury": "1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"
+};
+const CATEGORY_LABELS = {
+  "gift-souvenir": "Chocolate Gift & Souvenir Collection",
+  "classic-homemade": "Classic Homemade Chocolates",
+  "flavoured-gourmet": "Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit": "Nuts & Dry Fruit Chocolates",
+  "premium-luxury": "Premium & Luxury Chocolates"
+};
+const TAB_NAMES = {
+  "all": "All",
+  "gift-souvenir": "Gifts",
+  "classic-homemade": "Classic",
+  "flavoured-gourmet": "Flavoured",
+  "nuts-dry-fruit": "Nuts",
+  "premium-luxury": "Premium"
+};
+
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({
+        id: f.id,
+        name: cleanName(f.name),
+        category: slug,
+        categoryLabel: CATEGORY_LABELS[slug] || slug,
+        thumb: `https://drive.google.com/thumbnail?id=${f.id}&sz=w500`,
+        img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w1000`
+      }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items;
+  LOADED = true;
+  return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() {
+  const f = document.querySelector("#rawCameraFeed");
+  if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; }
+  if (f) f.srcObject = null;
+}
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed");
+  rawStarting = true;
+  try {
+    let s;
+    try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); }
+  finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), boot = $("#bootScreen"), sceneEl = $("a-scene");
+  const monograph = $("#monograph"), lightSweep = $("#lightSweep"), pedMedia = $("#pedMedia"), pedImg = $("#pedImg");
+  const indexPane = $("#indexPane"), tabsEl = $("#tabs"), sInp = $("#sInp"), statusText = $("#statusText");
+  const toast = $("#toast"), mnBadge = $("#mnBadge"), lightbox = $("#lightbox"), boxDrawer = $("#boxDrawer");
+
+  let isPlaying = false, transitioning = false, loadedId = null;
+  let activeTab = "all", searchTerm = "", filtered = [], activeItem = null, selWeight = "250g", toastTimer = 0;
+  const box = new Map(); // id_wt -> { item, weight, qty }
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  /* Preserve original video aspect ratio */
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight;
+    if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar >= 1) {
+      videoPlane.setAttribute("width", "1.1");
+      videoPlane.setAttribute("height", (1.1 / ar).toFixed(3));
+    } else {
+      videoPlane.setAttribute("height", "1.1");
+      videoPlane.setAttribute("width", (1.1 * ar).toFixed(3));
+    }
+  });
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 1500);
+  }
+
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  const sendSingle = (it, wt) => wa(`Hello, I would like to order:\n• ${it.name} — ${wt} (${it.categoryLabel})\nPhoto: https://drive.google.com/file/d/${it.id}/view`);
+  const sendBox = () => {
+    if (!box.size) return;
+    const lines = [...box.values()].map((e, i) => `${i + 1}. ${e.item.name} — ${e.weight} × ${e.qty} (${e.item.categoryLabel})\n   https://drive.google.com/file/d/${e.item.id}/view`);
+    wa(`Hello, here is my Choco·AI Tasting Box:\n\n${lines.join("\n")}\n\nPlease confirm availability and total price.`);
+  };
+
+  function addToBox(it, wt) {
+    if (!it) return;
+    const key = `${it.id}_${wt}`;
+    const ex = box.get(key);
+    box.set(key, { item: it, weight: wt, qty: ex ? ex.qty + 1 : 1 });
+    syncBox();
+    showToast(`Added ${it.name} (${wt}) ✓`);
+    if (navigator.vibrate) navigator.vibrate(14);
+  }
+
+  function syncBox() {
+    const entries = [...box.entries()];
+    const total = entries.reduce((sum, [, e]) => sum + e.qty, 0);
+    mnBadge.textContent = String(total);
+    mnBadge.classList.remove("show");
+    if (total > 0) { void mnBadge.offsetWidth; mnBadge.classList.add("show"); }
+
+    const listEl = $("#bList");
+    if (!entries.length) {
+      listEl.innerHTML = `<div style="text-align:center;padding:34px 16px;color:var(--muted)">Your Tasting Box is empty.</div>`;
+    } else {
+      listEl.innerHTML = entries.map(([key, e]) => `
+        <div class="b-row">
+          <img src="${e.item.thumb}" alt="" referrerpolicy="no-referrer">
+          <div class="b-info"><strong>${esc(e.item.name)}</strong><span>${e.weight} · ${esc(TAB_NAMES[e.item.category] || e.item.category)}</span></div>
+          <div class="b-qty">
+            <button data-dec="${key}" aria-label="Decrease">−</button>
+            <span>${e.qty}</span>
+            <button data-inc="${key}" aria-label="Increase">+</button>
+          </div>
+        </div>`).join("");
+    }
+  }
+
+  /* Update Live Pedestal with Golden Curtain Wipe */
+  function setPedestal(it, animate = true) {
+    if (!it) return;
+    activeItem = it;
+    indexPane.querySelectorAll(".idx-item").forEach(el => el.classList.toggle("active", el.dataset.id === it.id));
+
+    if (!animate) {
+      pedImg.src = it.img; pedImg.alt = it.name;
+      $("#pedCat").textContent = it.categoryLabel;
+      $("#pedName").textContent = it.name;
+      return;
+    }
+    pedMedia.classList.add("wipe");
+    setTimeout(() => {
+      pedImg.src = it.img; pedImg.alt = it.name;
+      $("#pedCat").textContent = it.categoryLabel;
+      $("#pedName").textContent = it.name;
+      pedMedia.classList.remove("wipe");
+    }, 220);
+  }
+
+  /* Render Split-Stage Index */
+  function renderMonograph() {
+    const q = searchTerm.toLowerCase();
+    filtered = CATALOG_ITEMS.filter(i =>
+      (activeTab === "all" || i.category === activeTab) &&
+      (!q || i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q))
+    );
+
+    if (!LOADED) {
+      indexPane.innerHTML = `<div class="empty-idx"><strong>Opening Monograph…</strong>Fetching handcrafted chocolates</div>`;
+      return;
+    }
+    if (!filtered.length) {
+      indexPane.innerHTML = `<div class="empty-idx"><strong>No Matches</strong>Try another search or collection</div>`;
+      $("#pedCat").textContent = "No Results";
+      $("#pedName").textContent = "Try another filter";
+      pedImg.removeAttribute("src");
+      activeItem = null;
+      return;
+    }
+
+    indexPane.innerHTML = filtered.map((it, idx) => `
+      <div class="idx-item" data-id="${it.id}">
+        <span class="idx-num">${String(idx + 1).padStart(2, "0")}</span>
+        <img class="idx-thumb" src="${it.thumb}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+        <div class="idx-txt">
+          <div class="idx-name">${esc(it.name)}</div>
+          <div class="idx-cat">${esc(TAB_NAMES[it.category] || it.category)}</div>
+        </div>
+        <button class="idx-plus" data-qadd="${it.id}" aria-label="Quick add">+</button>
+      </div>`).join("");
+
+    setPedestal(filtered[0], false);
+  }
+
+  /* Index & Pedestal Interactions */
+  indexPane.addEventListener("click", e => {
+    const addBtn = e.target.closest("[data-qadd]");
+    if (addBtn) {
+      e.stopPropagation();
+      const it = CATALOG_ITEMS.find(i => i.id === addBtn.dataset.qadd);
+      if (it) addToBox(it, selWeight);
+      return;
+    }
+    const row = e.target.closest(".idx-item");
+    if (row && (!activeItem || row.dataset.id !== activeItem.id)) {
+      const it = filtered.find(i => i.id === row.dataset.id);
+      if (it) setPedestal(it, true);
+    }
+  });
+
+  $("#wtGroup").addEventListener("click", e => {
+    const b = e.target.closest("[data-wt]");
+    if (!b) return;
+    selWeight = b.dataset.wt;
+    $("#wtGroup").querySelectorAll(".wt-b").forEach(x => x.classList.toggle("active", x === b));
+  });
+  $("#pedAdd").addEventListener("click", () => { if (activeItem) addToBox(activeItem, selWeight); });
+  $("#pedOrder").addEventListener("click", () => { if (activeItem) sendSingle(activeItem, selWeight); });
+
+  /* Lightbox */
+  pedMedia.addEventListener("click", () => {
+    if (!activeItem) return;
+    $("#lbImg").src = activeItem.img; $("#lbImg").alt = activeItem.name;
+    lightbox.classList.add("open"); lightbox.setAttribute("aria-hidden", "false");
+  });
+  const closeLb = () => { lightbox.classList.remove("open"); lightbox.setAttribute("aria-hidden", "true"); };
+  $("#lbClose").addEventListener("click", closeLb);
+  lightbox.addEventListener("click", e => { if (e.target === lightbox) closeLb(); });
+
+  /* Box Drawer */
+  $("#openBoxBtn").addEventListener("click", () => { boxDrawer.classList.add("open"); boxDrawer.setAttribute("aria-hidden", "false"); });
+  $("#closeBoxBtn").addEventListener("click", () => { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); });
+  boxDrawer.addEventListener("click", e => { if (e.target === boxDrawer) { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); } });
+  $("#bList").addEventListener("click", e => {
+    const inc = e.target.closest("[data-inc]"), dec = e.target.closest("[data-dec]");
+    if (inc) { const entry = box.get(inc.dataset.inc); if (entry) { entry.qty++; syncBox(); } }
+    if (dec) {
+      const key = dec.dataset.dec, entry = box.get(key);
+      if (entry) { entry.qty > 1 ? entry.qty-- : box.delete(key); syncBox(); }
+    }
+  });
+  $("#clearBoxBtn").addEventListener("click", () => { box.clear(); syncBox(); boxDrawer.classList.remove("open"); });
+  $("#sendBoxBtn").addEventListener("click", sendBox);
+  $("#callBtn").setAttribute("href", "tel:" + STORE_PHONE);
+
+  /* Tabs & Search */
+  tabsEl.innerHTML = Object.keys(TAB_NAMES).map(k => `<button class="c-tab${k === "all" ? " active" : ""}" data-t="${k}">${TAB_NAMES[k]}</button>`).join("");
+  tabsEl.addEventListener("click", e => {
+    const b = e.target.closest(".c-tab");
+    if (!b || b.dataset.t === activeTab) return;
+    activeTab = b.dataset.t;
+    tabsEl.querySelectorAll(".c-tab").forEach(x => x.classList.toggle("active", x === b));
+    renderMonograph();
+  });
+  $("#sBtn").addEventListener("click", () => {
+    const on = sInp.classList.toggle("show");
+    if (on) sInp.focus();
+    else if (searchTerm) { sInp.value = ""; searchTerm = ""; renderMonograph(); }
+  });
+  let sTimer = 0;
+  sInp.addEventListener("input", e => {
+    clearTimeout(sTimer);
+    sTimer = setTimeout(() => { searchTerm = e.target.value.trim(); renderMonograph(); }, 200);
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      if (lightbox.classList.contains("open")) closeLb();
+      else if (boxDrawer.classList.contains("open")) boxDrawer.classList.remove("open");
+      else if (monograph.classList.contains("open")) closeCatalog();
+    }
+  });
+
+  renderMonograph();
+  syncBox();
+  await fetchDriveCatalog();
+  renderMonograph();
+
+  /* ===== AR CAMERA PAUSE / RESUME ===== */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed();
+    if (arBusy || !arRunning) return;
+    const ar = getAr();
+    if (!ar || !ar.video) return;
+    arBusy = true;
+    try {
+      ar.stop();
+      document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); });
+      arRunning = false;
+    } catch (e) { console.warn("Could not stop AR camera:", e); }
+    arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return;
+    const ar = getAr();
+    if (!ar) return;
+    arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); }
+    arBusy = false;
+    startRawCameraFeed();
+  }
+
+  function triggerSweep() {
+    lightSweep.classList.remove("run");
+    void lightSweep.offsetWidth;
+    lightSweep.classList.add("run");
+  }
+
+  function openCatalog() {
+    if (transitioning) return;
+    transitioning = true;
+    if (!videoEl.paused) videoEl.pause();
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    triggerSweep();
+    document.body.classList.add("mono-open");
+    monograph.classList.add("open");
+    monograph.setAttribute("aria-hidden", "false");
+    pauseCamera();
+    if (navigator.vibrate) navigator.vibrate(14);
+    setTimeout(() => { transitioning = false; }, 700);
+  }
+  function closeCatalog() {
+    if (transitioning || !monograph.classList.contains("open")) return;
+    transitioning = true;
+    closeLb();
+    boxDrawer.classList.remove("open");
+    monograph.classList.remove("open");
+    monograph.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("mono-open");
+    resumeCamera();
+    setTimeout(() => { transitioning = false; }, 650);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog);
+  $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Boot Dismiss */
+  let booted = false;
+  function dismissBoot() {
+    if (booted) return;
+    booted = true;
+    boot.classList.add("done");
+    setTimeout(() => { boot.style.display = "none"; clearInterval(uiKiller); }, 750);
+  }
+  sceneEl.addEventListener("arReady", dismissBoot);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissBoot(); });
+  const watcher = setInterval(() => {
+    const f = document.querySelector("video.mindar-camera, video[autoplay]");
+    if (f && f.readyState >= 2 && !f.paused) { dismissBoot(); clearInterval(watcher); }
+  }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissBoot(); }, 6000);
+
+  /* Target Found / Lost */
+  const showPlane = on => {
+    target.object3D.visible = on;
+    target.setAttribute("visible", String(on));
+    if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); }
+  };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    statusText.textContent = "Optical Lock";
+    if (!loadedId) {
+      const id = await getLatestVideoId();
+      if (id) {
+        loadedId = id;
+        videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`;
+        videoEl.load();
+      }
+    }
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    showPlane(true);
+  });
+  target.addEventListener("targetLost", () => {
+    document.body.classList.remove("found");
+    statusText.textContent = "Scanning";
+    closeCatalog();
+    if (!videoEl.paused) videoEl.pause();
+    showPlane(false);
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+  });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) {
+        videoEl.muted = false;
+        await videoEl.play();
+        toggleButton.textContent = "⏸ Pause Video";
+        isPlaying = true;
+        showPlane(true);
+      } else {
+        videoEl.pause();
+        toggleButton.textContent = "▶ Play Video";
+        isPlaying = false;
+      }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
