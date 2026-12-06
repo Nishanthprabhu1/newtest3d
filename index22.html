@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0a0a0b">
+<title>CHOCO·AI — The Shutter Vitrine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Italiana&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{
+  --bg:#0a0a0b;
+  --panel:#131316;
+  --alabaster:#F4F1EA;
+  --gold:#D4AF37;
+  --gold-hi:#F6E2A1;
+  --mint:#42E395;
+  --muted:#95928C;
+  --line:rgba(212,175,55,.22);
+  --serif:'Italiana',Georgia,serif;
+  --sans:'Manrope',system-ui,sans-serif;
+  --st:env(safe-area-inset-top,0px);
+  --sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--alabaster);font:400 14px/1.45 var(--sans);user-select:none;-webkit-user-select:none}
+button,input{font-family:inherit}
+:focus-visible{outline:1.5px solid var(--gold);outline-offset:2px}
+[class^="mindar-ui"],[id^="mindar-ui"],.a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
+
+/* Camera & AR */
+#rawCameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+body.vitrine-open a-scene,body.vitrine-open #rawCameraFeed{filter:blur(14px) brightness(.18);pointer-events:none;transition:filter .5s ease}
+
+/* ---------- Boot Screen ---------- */
+#bootScreen{
+  position:fixed;inset:0;z-index:99999;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  transition:opacity .65s ease,visibility .65s ease;
+}
+#bootScreen.done{opacity:0;visibility:hidden;pointer-events:none}
+.boot-mark{font:400 42px/1 var(--serif);letter-spacing:.14em;color:var(--gold)}
+.boot-line{width:110px;height:1px;background:rgba(212,175,55,.22);position:relative;overflow:hidden}
+.boot-line::after{content:"";position:absolute;inset:0;width:40%;background:var(--gold);animation:sweepLine 1.2s ease-in-out infinite}
+@keyframes sweepLine{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.boot-sub{font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- 4-Panel Venetian Blind Transition ---------- */
+#blinds{position:fixed;inset:0;z-index:2600;display:flex;pointer-events:none}
+.blind{
+  flex:1;height:100%;background:#0c0c0e;border-right:1px solid rgba(212,175,55,.15);
+  transform:scaleY(0);transform-origin:top;
+  transition:transform .42s cubic-bezier(.77,0,.18,1);
+}
+.blind:nth-child(2){transition-delay:.05s}
+.blind:nth-child(3){transition-delay:.1s}
+.blind:nth-child(4){transition-delay:.15s;border-right:0}
+#blinds.cover .blind{transform:scaleY(1);transform-origin:bottom}
+#blinds.reveal .blind{transform:scaleY(0);transform-origin:top}
+
+/* ---------- Minimalist Crosshair AR HUD ---------- */
+#arHud{position:fixed;inset:0;z-index:500;pointer-events:none;transition:opacity .35s ease}
+body.vitrine-open #arHud{opacity:0;pointer-events:none}
+
+.hud-top{
+  position:absolute;top:max(14px,var(--st));left:16px;right:16px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.hud-brand{
+  font:400 22px/1 var(--serif);letter-spacing:.12em;color:var(--gold);
+  padding:8px 14px;background:rgba(10,10,11,.72);border:1px solid var(--line);
+  backdrop-filter:blur(10px);
+}
+.hud-status{
+  display:inline-flex;align-items:center;gap:8px;padding:8px 12px;
+  background:rgba(10,10,11,.72);border:1px solid var(--line);backdrop-filter:blur(10px);
+  font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
+}
+.st-led{width:7px;height:7px;border-radius:50%;background:var(--gold);animation:ledPulse 1.5s infinite}
+body.found .st-led{background:var(--mint);box-shadow:0 0 10px var(--mint);animation:none}
+@keyframes ledPulse{50%{opacity:.25}}
+
+/* Crosshair Guide */
+#crosshair{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(68vw,260px);height:min(46vw,180px);
+  transition:opacity .35s ease,transform .4s ease;
+}
+body.found #crosshair{opacity:0;transform:translate(-50%,-50%) scale(1.15)}
+.ch-h,.ch-v{position:absolute;background:rgba(212,175,55,.45)}
+.ch-h{left:50%;top:50%;width:28px;height:1px;transform:translate(-50%,-50%)}
+.ch-v{left:50%;top:50%;width:1px;height:28px;transform:translate(-50%,-50%)}
+.ch-b{position:absolute;width:16px;height:16px;border-color:var(--gold);border-style:solid;border-width:0}
+.ch-tl{top:0;left:0;border-top-width:1.5px;border-left-width:1.5px}
+.ch-tr{top:0;right:0;border-top-width:1.5px;border-right-width:1.5px}
+.ch-bl{bottom:0;left:0;border-bottom-width:1.5px;border-left-width:1.5px}
+.ch-br{bottom:0;right:0;border-bottom-width:1.5px;border-right-width:1.5px}
+.ch-txt{
+  position:absolute;left:0;right:0;bottom:-36px;text-align:center;
+  font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--alabaster);text-shadow:0 2px 12px #000;
+}
+
+.hud-dock{
+  position:absolute;bottom:max(22px,var(--sb));left:16px;right:16px;
+  display:flex;justify-content:center;gap:10px;pointer-events:auto;
+}
+.v-btn{
+  height:50px;padding:0 24px;border:1px solid var(--gold);
+  background:rgba(10,10,11,.84);color:var(--alabaster);backdrop-filter:blur(12px);
+  font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+  display:inline-flex;align-items:center;gap:10px;cursor:pointer;
+  transition:transform .2s cubic-bezier(.34,1.56,.64,1);
+}
+.v-btn.gold{background:linear-gradient(135deg,var(--gold-hi),var(--gold));border-color:transparent;color:#0a0a0b}
+.v-btn:active{transform:scale(.95)}
+#toggleButton{display:none}
+body.found #toggleButton{display:inline-flex}
+
+/* ---------- THE SHUTTER VITRINE (Catalog) ---------- */
+#vitrine{
+  position:fixed;inset:0;z-index:2000;background:var(--bg);
+  display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .3s ease,visibility .3s ease;
+}
+#vitrine.open{opacity:1;visibility:visible;pointer-events:auto}
+
+/* Top Bar */
+.vt-head{
+  padding:calc(12px + var(--st)) 16px 10px;
+  border-bottom:1px solid var(--line);background:rgba(10,10,11,.94);
+  z-index:20;
+}
+.vt-row{display:flex;align-items:center;gap:8px;max-width:1180px;margin:0 auto}
+.vt-brand{font:400 24px/1 var(--serif);letter-spacing:.12em;color:var(--gold)}
+.vt-sp{flex:1}
+.vt-search{
+  width:0;opacity:0;height:36px;padding:0;border:0;border-bottom:1px solid var(--gold);
+  background:transparent;color:var(--alabaster);font-size:13px;outline:0;
+  transition:width .35s ease,opacity .25s ease;
+}
+.vt-search.show{width:min(42vw,210px);opacity:1;padding:0 6px}
+.vt-ico{
+  width:38px;height:38px;border:1px solid var(--line);background:var(--panel);
+  color:var(--alabaster);display:grid;place-items:center;cursor:pointer;position:relative;
+  transition:border-color .2s,color .2s;
+}
+.vt-ico:hover{border-color:var(--gold);color:var(--gold)}
+.vt-ico svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+.vt-badge{
+  position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 4px;
+  background:var(--gold);color:#0a0a0b;font:700 10px/19px var(--sans);text-align:center;
+  display:none;
+}
+.vt-badge.show{display:block;animation:popB .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popB{0%{transform:scale(.4)}100%{transform:scale(1)}}
+
+/* Category Strip */
+.vt-cats{
+  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+  max-width:1180px;margin:10px auto 0;padding-bottom:2px;
+}
+.vt-cats::-webkit-scrollbar{display:none}
+.c-pill{
+  flex:none;height:30px;padding:0 14px;border:1px solid var(--line);background:transparent;
+  color:var(--muted);font:600 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;
+  cursor:pointer;transition:all .22s;
+}
+.c-pill.active{background:var(--alabaster);border-color:var(--alabaster);color:#0a0a0b}
+
+/* ===== EXPANDING SHUTTER STRIPS ===== */
+.vt-body{
+  flex:1;overflow-y:auto;padding:12px 12px calc(18px + var(--sb));
+  -webkit-overflow-scrolling:touch;
+}
+.shutter-list{
+  max-width:1180px;margin:0 auto;
+  display:flex;flex-direction:column;gap:10px;
+}
+@media(min-width:860px){
+  .vt-body{overflow-y:hidden;overflow-x:auto;display:flex;align-items:stretch;padding:16px}
+  .shutter-list{flex-direction:row;height:100%;width:max-content;min-width:100%;gap:10px}
+}
+
+.strip-card{
+  position:relative;overflow:hidden;background:var(--panel);
+  border:1px solid var(--line);cursor:pointer;
+  height:92px;
+  transition:height .52s cubic-bezier(.22,1,.36,1),flex .52s cubic-bezier(.22,1,.36,1),width .52s cubic-bezier(.22,1,.36,1),border-color .3s;
+}
+.strip-card.active{height:380px;border-color:var(--gold)}
+
+@media(min-width:860px){
+  .strip-card{height:100%;width:120px;flex:none}
+  .strip-card.active{height:100%;width:420px}
+}
+
+.strip-bg{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  filter:brightness(.52) saturate(.85);transform:scale(1.08);
+  transition:filter .5s ease,transform .65s cubic-bezier(.22,1,.36,1);
+}
+.strip-card.active .strip-bg{filter:brightness(.82) saturate(1.05);transform:scale(1)}
+
+.strip-grad{
+  position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(10,10,11,.2) 0%,rgba(10,10,11,.88) 100%);
+}
+
+/* Collapsed Strip Header */
+.strip-bar{
+  position:absolute;left:16px;right:16px;top:50%;transform:translateY(-50%);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:4;
+  transition:opacity .25s ease;
+}
+.strip-card.active .strip-bar{opacity:0;pointer-events:none}
+.strip-num{font:700 11px/1 var(--sans);letter-spacing:.18em;color:var(--gold)}
+.strip-mini-name{
+  flex:1;font:400 22px/1 var(--serif);color:var(--alabaster);text-transform:capitalize;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.strip-mini-cat{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+@media(min-width:860px){
+  .strip-bar{
+    top:auto;bottom:20px;left:50%;right:auto;transform:translateX(-50%);
+    flex-direction:column;align-items:center;gap:10px;
+  }
+  .strip-mini-name{writing-mode:vertical-rl;transform:rotate(180deg);max-height:240px}
+  .strip-mini-cat{display:none}
+}
+
+/* Expanded Strip Content */
+.strip-exp{
+  position:absolute;left:18px;right:18px;bottom:18px;z-index:6;
+  opacity:0;transform:translateY(18px);pointer-events:none;
+  transition:opacity .35s ease .12s,transform .45s cubic-bezier(.22,1,.36,1) .12s;
+}
+.strip-card.active .strip-exp{opacity:1;transform:none;pointer-events:auto}
+.exp-cat{font:600 10px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
+.exp-name{margin:0 0 10px;font:400 clamp(28px,6vw,38px)/1.04 var(--serif);color:var(--alabaster);text-transform:capitalize}
+.exp-wts{display:flex;gap:6px;margin-bottom:12px}
+.wt-chip{
+  height:30px;padding:0 11px;border:1px solid rgba(244,241,234,.28);
+  background:rgba(10,10,11,.6);color:var(--alabaster);font:600 11px/1 var(--sans);
+  cursor:pointer;transition:all .2s;
+}
+.wt-chip.active{background:var(--gold);border-color:var(--gold);color:#0a0a0b}
+.exp-acts{display:flex;gap:8px;flex-wrap:wrap}
+.e-btn{
+  height:40px;padding:0 16px;border:1px solid var(--gold);background:rgba(10,10,11,.75);
+  color:var(--alabaster);font:600 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;
+  cursor:pointer;transition:transform .18s;
+}
+.e-btn.gold{background:linear-gradient(135deg,var(--gold-hi),var(--gold));border-color:transparent;color:#0a0a0b}
+.e-btn:active{transform:scale(.95)}
+
+.empty-vt{margin:auto;text-align:center;padding:48px 16px;color:var(--muted)}
+.empty-vt strong{display:block;font:400 30px var(--serif);color:var(--gold);margin-bottom:6px}
+
+/* Gold Sparkle Particle */
+.spark{
+  position:fixed;width:6px;height:6px;border-radius:50%;background:var(--gold-hi);
+  box-shadow:0 0 10px var(--gold);pointer-events:none;z-index:4500;
+}
+
+/* ---------- 3D FLIP-CARD DETAIL INSPECTOR ---------- */
+#flipModal{
+  position:fixed;inset:0;z-index:3000;background:rgba(6,6,8,.86);backdrop-filter:blur(12px);
+  display:none;align-items:center;justify-content:center;padding:20px;perspective:1200px;
+}
+#flipModal.open{display:flex}
+.flip-wrap{
+  width:min(88vw,380px);height:min(76vh,520px);position:relative;
+  transform-style:preserve-3d;transition:transform .7s cubic-bezier(.22,1,.36,1);
+}
+.flip-wrap.flipped{transform:rotateY(180deg)}
+.flip-face{
+  position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  border:1px solid var(--gold);background:var(--panel);overflow:hidden;
+  display:flex;flex-direction:column;
+}
+.flip-front img{width:100%;height:100%;object-fit:cover;display:block}
+.flip-front-bar{
+  position:absolute;left:0;right:0;bottom:0;padding:18px;
+  background:linear-gradient(transparent,rgba(10,10,11,.94));
+  display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
+}
+.flip-front-bar h3{margin:0;font:400 28px/1.05 var(--serif);text-transform:capitalize}
+.flip-back{transform:rotateY(180deg);padding:24px;justify-content:center;gap:12px}
+.flip-back h3{margin:0;font:400 32px/1.06 var(--serif);text-transform:capitalize;color:var(--alabaster)}
+.flip-back p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+.flip-close{
+  position:fixed;top:calc(16px + var(--st));right:16px;z-index:3100;
+  width:40px;height:40px;border:1px solid var(--gold);background:rgba(10,10,11,.85);
+  color:var(--alabaster);cursor:pointer;
+}
+.flip-hint{
+  position:fixed;bottom:calc(18px + var(--sb));left:0;right:0;text-align:center;
+  font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);pointer-events:none;
+}
+
+/* ---------- BOX DRAWER ---------- */
+#boxDrawer{
+  position:fixed;inset:0;z-index:3200;background:rgba(6,6,8,.84);backdrop-filter:blur(10px);
+  display:none;align-items:flex-end;justify-content:center;padding:10px;
+}
+#boxDrawer.open{display:flex}
+.b-panel{
+  width:100%;max-width:480px;max-height:80vh;background:var(--panel);
+  border:1px solid var(--gold);display:flex;flex-direction:column;
+  animation:slideUp .3s ease;
+}
+@keyframes slideUp{from{transform:translateY(32px);opacity:0}to{transform:none;opacity:1}}
+.b-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.b-head h3{margin:0;font:400 24px/1 var(--serif);letter-spacing:.08em;color:var(--gold)}
+.b-list{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.b-item{display:flex;align-items:center;gap:12px;padding:10px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.b-item img{width:46px;height:46px;object-fit:cover;flex:none}
+.b-info{flex:1;min-width:0}
+.b-info strong{display:block;font-size:13.5px;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-info span{font-size:11px;color:var(--gold)}
+.b-qty{display:inline-flex;align-items:center;gap:6px}
+.b-qty button{width:26px;height:26px;border:1px solid var(--line);background:none;color:var(--alabaster);cursor:pointer}
+.b-foot{padding:14px 16px calc(14px + var(--sb));border-top:1px solid var(--line);display:flex;gap:10px}
+</style>
+</head>
+<body>
+<video id="rawCameraFeed" autoplay playsinline muted></video>
+
+<!-- Boot Screen -->
+<div id="bootScreen">
+  <div class="boot-mark">CHOCO·AI</div>
+  <div class="boot-line"></div>
+  <div class="boot-sub">The Shutter Vitrine · AR</div>
+</div>
+
+<!-- 4-Panel Venetian Blinds -->
+<div id="blinds" aria-hidden="true">
+  <div class="blind"></div><div class="blind"></div><div class="blind"></div><div class="blind"></div>
+</div>
+
+<!-- Minimalist Crosshair AR HUD -->
+<div id="arHud">
+  <div class="hud-top">
+    <div class="hud-brand">CHOCO·AI</div>
+    <div class="hud-status"><span class="st-led"></span><span id="statusText">Scanning</span></div>
+  </div>
+
+  <div id="crosshair">
+    <span class="ch-b ch-tl"></span><span class="ch-b ch-tr"></span>
+    <span class="ch-b ch-bl"></span><span class="ch-b ch-br"></span>
+    <span class="ch-h"></span><span class="ch-v"></span>
+    <div class="ch-txt">Align Drive Card</div>
+  </div>
+
+  <div class="hud-dock">
+    <button class="v-btn gold" id="openCatalogBtn">Open Vitrine</button>
+    <button class="v-btn" id="toggleButton">▶ Play Video</button>
+  </div>
+</div>
+
+<!-- THE SHUTTER VITRINE -->
+<section id="vitrine" aria-hidden="true">
+  <header class="vt-head">
+    <div class="vt-row">
+      <div class="vt-brand">CHOCO·AI</div>
+      <div class="vt-sp"></div>
+      <input type="search" id="sInp" class="vt-search" placeholder="Search…" autocomplete="off" aria-label="Search chocolates">
+      <button class="vt-ico" id="sBtn" aria-label="Search">
+        <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8"/><path d="M10.8 10.8L14.5 14.5"/></svg>
+      </button>
+      <button class="vt-ico" id="openBoxBtn" aria-label="Tasting Box">
+        <svg viewBox="0 0 16 16"><path d="M2.5 5.5h11l-1 8h-9l-1-8z"/><path d="M5.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5"/></svg>
+        <span class="vt-badge" id="vtBadge">0</span>
+      </button>
+      <button class="vt-ico" id="closeCatalogBtn" aria-label="Close">
+        <svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+    </div>
+    <nav class="vt-cats" id="tabs" aria-label="Collections"></nav>
+  </header>
+
+  <main class="vt-body">
+    <div class="shutter-list" id="shutterList"></div>
+  </main>
+</section>
+
+<!-- 3D Flip-Card Inspector -->
+<div id="flipModal" aria-hidden="true">
+  <button class="flip-close" id="flipClose" aria-label="Close">✕</button>
+  <div class="flip-wrap" id="flipWrap">
+    <div class="flip-face flip-front">
+      <img id="fImg" alt="">
+      <div class="flip-front-bar">
+        <h3 id="fTitleFront"></h3>
+        <button class="e-btn gold" id="doFlipBtn">Flip ↻</button>
+      </div>
+    </div>
+    <div class="flip-face flip-back">
+      <div class="exp-cat" id="fCat"></div>
+      <h3 id="fTitleBack"></h3>
+      <p>Handcrafted small-batch homemade chocolate. Select your pack weight below, add to your bespoke Tasting Box, or order directly on WhatsApp.</p>
+      <div class="exp-wts" id="fWts">
+        <button class="wt-chip active" data-fwt="250g">250g</button>
+        <button class="wt-chip" data-fwt="500g">500g</button>
+        <button class="wt-chip" data-fwt="1kg">1kg</button>
+      </div>
+      <button class="e-btn gold" id="fAdd" style="width:100%">+ Add to Tasting Box</button>
+      <button class="e-btn" id="fOrder" style="width:100%">Order on WhatsApp</button>
+      <a class="e-btn" id="fCall" href="tel:+917019743880" style="width:100%;display:grid;place-items:center;text-decoration:none">Call Store</a>
+      <button class="e-btn" id="doUnflipBtn" style="width:100%;border-color:var(--line)">↺ View Photo</button>
+    </div>
+  </div>
+  <div class="flip-hint">Tap card to flip 3D view</div>
+</div>
+
+<!-- Box Drawer -->
+<div id="boxDrawer" aria-hidden="true">
+  <div class="b-panel" role="dialog" aria-modal="true" aria-label="Tasting Box">
+    <div class="b-head">
+      <h3>TASTING BOX</h3>
+      <button class="vt-ico" id="closeBoxBtn" aria-label="Close">✕</button>
+    </div>
+    <div class="b-list" id="bList"></div>
+    <div class="b-foot">
+      <button class="e-btn" id="clearBoxBtn" style="flex:1">Clear</button>
+      <button class="e-btn gold" id="sendBoxBtn" style="flex:2">Order on WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<!-- A-Frame + MindAR Scene -->
+<a-scene mindar-image="imageTargetSrc: ./targets.mind; uiLoading: no; uiError: no; filterMinCF:0.0001; filterBeta: 0.001;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" renderer="antialias: true; alpha: true">
+  <a-assets>
+    <video id="driveVideo" playsinline webkit-playsinline preload="auto" loop crossorigin="anonymous"></video>
+  </a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target1" mindar-image-target="targetIndex: 0" visible="false">
+    <a-plane id="videoPlane" width="1" height="1" visible="false" material="src: #driveVideo; side: double; transparent: false"></a-plane>
+  </a-entity>
+</a-scene>
+
+<script>
+/* Client-side inspect protection */
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e => {
+  if (e.key === "F12" || (e.ctrlKey && e.shiftKey && ["I","J","C"].includes(e.key.toUpperCase())) || (e.ctrlKey && e.key.toUpperCase() === "U")) e.preventDefault();
+});
+
+/* ===== CONFIGURATION ===== */
+const API_KEY = "AIzaSyDCT3dem5j0k83at1IUI-Qz03ibFP1shQE";
+const FOLDER_ID = "1oCXMwucTRQZKzoEoGlYUVJ3thkxdlP57";
+const WHATSAPP_NUMBER = "917019743880";
+const STORE_PHONE = "+917019743880";
+const CATALOG_FOLDERS = {
+  "gift-souvenir": "1FVsUWaW0JHmM6hW5YQwS2g-efzv1OzUH",
+  "classic-homemade": "1D0CC50JLqMFF3K1GqxO1566hfTqILHYJ",
+  "flavoured-gourmet": "1VD_-biePwzVF7VS6_cAWMxwH2-R6Qzhp",
+  "nuts-dry-fruit": "1LGQJyx59AI2RA1KYQZhhy---HAjsZdNt",
+  "premium-luxury": "1-b6zeuiYMLCJI74v4Edq1ScHd5qPBIWG"
+};
+const CATEGORY_LABELS = {
+  "gift-souvenir": "Chocolate Gift & Souvenir Collection",
+  "classic-homemade": "Classic Homemade Chocolates",
+  "flavoured-gourmet": "Flavoured & Gourmet Chocolates",
+  "nuts-dry-fruit": "Nuts & Dry Fruit Chocolates",
+  "premium-luxury": "Premium & Luxury Chocolates"
+};
+const TAB_NAMES = {
+  "all": "All",
+  "gift-souvenir": "Gifts",
+  "classic-homemade": "Classic",
+  "flavoured-gourmet": "Flavoured",
+  "nuts-dry-fruit": "Nuts",
+  "premium-luxury": "Premium"
+};
+
+let CATALOG_ITEMS = [], LOADED = false;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function getLatestVideoId() {
+  try {
+    const url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'video/'&orderBy=modifiedTime desc&pageSize=1&fields=files(id)&key=${API_KEY}`;
+    const data = await (await fetch(url)).json();
+    return (data.files && data.files.length) ? data.files[0].id : null;
+  } catch (e) { console.error("Drive Fetch Error:", e); return null; }
+}
+
+function cleanName(raw) {
+  const base = raw.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").trim();
+  return base.replace(/\s*\d{9,}\s*$/, "").replace(/^\d{9,}\s*/, "").trim() || base;
+}
+
+async function fetchDriveCatalog() {
+  const items = [];
+  await Promise.all(Object.entries(CATALOG_FOLDERS).map(async ([slug, folderId]) => {
+    try {
+      const q = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed=false`);
+      const data = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=30&key=${API_KEY}`)).json();
+      (data.files || []).forEach(f => items.push({
+        id: f.id,
+        name: cleanName(f.name),
+        category: slug,
+        categoryLabel: CATEGORY_LABELS[slug] || slug,
+        thumb: `https://drive.google.com/thumbnail?id=${f.id}&sz=w500`,
+        img: `https://drive.google.com/thumbnail?id=${f.id}&sz=w1000`
+      }));
+    } catch (err) { console.error("Error loading category:", slug, err); }
+  }));
+  CATALOG_ITEMS = items;
+  LOADED = true;
+  return items;
+}
+
+let rawStream = null, rawStarting = false;
+function stopRawCameraFeed() {
+  const f = document.querySelector("#rawCameraFeed");
+  if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; }
+  if (f) f.srcObject = null;
+}
+async function startRawCameraFeed() {
+  if (rawStream || rawStarting || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  const f = document.querySelector("#rawCameraFeed");
+  rawStarting = true;
+  try {
+    let s;
+    try { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false }); }
+    catch { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    rawStream = s; f.srcObject = s; await f.play();
+  } catch (e) { console.error("Camera access failed:", e); }
+  finally { rawStarting = false; }
+}
+
+window.addEventListener("load", async () => {
+  const $ = s => document.querySelector(s);
+  const videoEl = $("#driveVideo"), videoPlane = $("#videoPlane"), target = $("#target1");
+  const toggleButton = $("#toggleButton"), boot = $("#bootScreen"), sceneEl = $("a-scene");
+  const vitrine = $("#vitrine"), blinds = $("#blinds"), shutterList = $("#shutterList");
+  const tabsEl = $("#tabs"), sInp = $("#sInp"), statusText = $("#statusText");
+  const flipModal = $("#flipModal"), flipWrap = $("#flipWrap"), boxDrawer = $("#boxDrawer"), vtBadge = $("#vtBadge");
+
+  let isPlaying = false, transitioning = false, loadedId = null;
+  let activeTab = "all", searchTerm = "", expandedId = null, flipItem = null;
+  const weights = new Map();
+  const box = new Map(); // id_wt -> { item, weight, qty }
+
+  const uiKiller = setInterval(() => document.querySelectorAll('[class^="mindar-ui"],[id^="mindar-ui"]').forEach(el => el.remove()), 100);
+  startRawCameraFeed();
+
+  /* Preserve original video aspect ratio */
+  videoEl.addEventListener("loadedmetadata", () => {
+    const w = videoEl.videoWidth, h = videoEl.videoHeight;
+    if (!videoPlane || !w || !h) return;
+    const ar = w / h;
+    if (ar >= 1) {
+      videoPlane.setAttribute("width", "1.1");
+      videoPlane.setAttribute("height", (1.1 / ar).toFixed(3));
+    } else {
+      videoPlane.setAttribute("height", "1.1");
+      videoPlane.setAttribute("width", (1.1 * ar).toFixed(3));
+    }
+  });
+
+  /* Gold Sparkle Burst */
+  function sparkleBurst(el) {
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    for (let i = 0; i < 10; i++) {
+      const sp = document.createElement("div");
+      sp.className = "spark";
+      sp.style.left = cx + "px"; sp.style.top = cy + "px";
+      document.body.appendChild(sp);
+      const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.3;
+      const dist = 28 + Math.random() * 34;
+      sp.animate([
+        { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+        { transform: `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist}px) scale(0)`, opacity: 0 }
+      ], { duration: 480, easing: "cubic-bezier(.22,1,.36,1)" }).onfinish = () => sp.remove();
+    }
+  }
+
+  const wa = msg => window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  const sendSingle = (it, wt) => wa(`Hello, I would like to order:\n• ${it.name} — ${wt} (${it.categoryLabel})\nPhoto: https://drive.google.com/file/d/${it.id}/view`);
+  const sendBox = () => {
+    if (!box.size) return;
+    const lines = [...box.values()].map((e, i) => `${i + 1}. ${e.item.name} — ${e.weight} × ${e.qty} (${e.item.categoryLabel})\n   https://drive.google.com/file/d/${e.item.id}/view`);
+    wa(`Hello, here is my Choco·AI Tasting Box:\n\n${lines.join("\n")}\n\nPlease confirm availability and total price.`);
+  };
+
+  function addItemToBox(it, wt, sourceEl) {
+    if (!it) return;
+    const key = `${it.id}_${wt}`;
+    const ex = box.get(key);
+    box.set(key, { item: it, weight: wt, qty: ex ? ex.qty + 1 : 1 });
+    sparkleBurst(sourceEl);
+    syncBox();
+    if (navigator.vibrate) navigator.vibrate(14);
+  }
+
+  function syncBox() {
+    const entries = [...box.entries()];
+    const total = entries.reduce((sum, [, e]) => sum + e.qty, 0);
+    vtBadge.textContent = String(total);
+    vtBadge.classList.remove("show");
+    if (total > 0) { void vtBadge.offsetWidth; vtBadge.classList.add("show"); }
+
+    const listEl = $("#bList");
+    if (!entries.length) {
+      listEl.innerHTML = `<div style="text-align:center;padding:36px 16px;color:var(--muted)">Your Tasting Box is empty.</div>`;
+    } else {
+      listEl.innerHTML = entries.map(([key, e]) => `
+        <div class="b-item">
+          <img src="${e.item.thumb}" alt="" referrerpolicy="no-referrer">
+          <div class="b-info"><strong>${esc(e.item.name)}</strong><span>${e.weight} · ${esc(TAB_NAMES[e.item.category] || e.item.category)}</span></div>
+          <div class="b-qty">
+            <button data-dec="${key}" aria-label="Decrease">−</button>
+            <span>${e.qty}</span>
+            <button data-inc="${key}" aria-label="Increase">+</button>
+          </div>
+        </div>`).join("");
+    }
+  }
+
+  /* Render Expanding Shutter Strips */
+  function renderVitrine() {
+    const q = searchTerm.toLowerCase();
+    const list = CATALOG_ITEMS.filter(i =>
+      (activeTab === "all" || i.category === activeTab) &&
+      (!q || i.name.toLowerCase().includes(q) || i.categoryLabel.toLowerCase().includes(q))
+    );
+
+    if (!LOADED) {
+      shutterList.innerHTML = `<div class="empty-vt"><strong>Opening Vitrine…</strong>Fetching handcrafted chocolates</div>`;
+      return;
+    }
+    if (!list.length) {
+      shutterList.innerHTML = `<div class="empty-vt"><strong>No Matches</strong>Try another keyword or collection</div>`;
+      return;
+    }
+
+    if (!expandedId || !list.some(i => i.id === expandedId)) expandedId = list[0].id;
+
+    shutterList.innerHTML = list.map((it, idx) => {
+      const isExp = it.id === expandedId;
+      const wt = weights.get(it.id) || "250g";
+      return `
+        <article class="strip-card${isExp ? " active" : ""}" data-strip="${it.id}">
+          <img class="strip-bg" src="${isExp ? it.img : it.thumb}" alt="${esc(it.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <div class="strip-grad"></div>
+
+          <div class="strip-bar">
+            <span class="strip-num">${String(idx + 1).padStart(2, "0")}</span>
+            <span class="strip-mini-name">${esc(it.name)}</span>
+            <span class="strip-mini-cat">${esc(TAB_NAMES[it.category] || it.category)}</span>
+          </div>
+
+          <div class="strip-exp">
+            <div class="exp-cat">${esc(it.categoryLabel)}</div>
+            <h2 class="exp-name">${esc(it.name)}</h2>
+            <div class="exp-wts">
+              ${["250g", "500g", "1kg"].map(w => `<button class="wt-chip${wt === w ? " active" : ""}" data-wt="${w}" data-id="${it.id}">${w}</button>`).join("")}
+            </div>
+            <div class="exp-acts">
+              <button class="e-btn gold" data-add="${it.id}">+ Add to Box</button>
+              <button class="e-btn" data-order="${it.id}">Order</button>
+              <button class="e-btn" data-flip="${it.id}">3D Card</button>
+            </div>
+          </div>
+        </article>`;
+    }).join("");
+  }
+
+  /* Strip Interactions */
+  shutterList.addEventListener("click", e => {
+    const wtBtn = e.target.closest("[data-wt]");
+    if (wtBtn) {
+      e.stopPropagation();
+      const id = wtBtn.dataset.id, w = wtBtn.dataset.wt;
+      weights.set(id, w);
+      wtBtn.parentElement.querySelectorAll(".wt-chip").forEach(c => c.classList.toggle("active", c === wtBtn));
+      return;
+    }
+    const addBtn = e.target.closest("[data-add]");
+    if (addBtn) {
+      e.stopPropagation();
+      const it = CATALOG_ITEMS.find(i => i.id === addBtn.dataset.add);
+      if (it) addItemToBox(it, weights.get(it.id) || "250g", addBtn);
+      return;
+    }
+    const ordBtn = e.target.closest("[data-order]");
+    if (ordBtn) {
+      e.stopPropagation();
+      const it = CATALOG_ITEMS.find(i => i.id === ordBtn.dataset.order);
+      if (it) sendSingle(it, weights.get(it.id) || "250g");
+      return;
+    }
+    const flipBtn = e.target.closest("[data-flip]");
+    if (flipBtn) {
+      e.stopPropagation();
+      openFlip(CATALOG_ITEMS.find(i => i.id === flipBtn.dataset.flip));
+      return;
+    }
+    const card = e.target.closest(".strip-card");
+    if (card && card.dataset.strip !== expandedId) {
+      expandedId = card.dataset.strip;
+      shutterList.querySelectorAll(".strip-card").forEach(c => {
+        const on = c.dataset.strip === expandedId;
+        c.classList.toggle("active", on);
+        if (on) {
+          const it = CATALOG_ITEMS.find(i => i.id === expandedId);
+          if (it) c.querySelector(".strip-bg").src = it.img;
+        }
+      });
+    }
+  });
+
+  /* 3D Flip-Card Inspector */
+  function openFlip(it) {
+    if (!it) return;
+    flipItem = it;
+    const wt = weights.get(it.id) || "250g";
+    $("#fImg").src = it.img; $("#fImg").alt = it.name;
+    $("#fTitleFront").textContent = it.name;
+    $("#fTitleBack").textContent = it.name;
+    $("#fCat").textContent = it.categoryLabel;
+    $("#fCall").setAttribute("href", "tel:" + STORE_PHONE);
+    $("#fWts").querySelectorAll(".wt-chip").forEach(c => c.classList.toggle("active", c.dataset.fwt === wt));
+    flipWrap.classList.remove("flipped");
+    flipModal.classList.add("open");
+    flipModal.setAttribute("aria-hidden", "false");
+  }
+  function closeFlip() {
+    flipModal.classList.remove("open");
+    flipModal.setAttribute("aria-hidden", "true");
+    flipItem = null;
+  }
+  $("#flipClose").addEventListener("click", closeFlip);
+  flipModal.addEventListener("click", e => { if (e.target === flipModal) closeFlip(); });
+  $("#doFlipBtn").addEventListener("click", e => { e.stopPropagation(); flipWrap.classList.add("flipped"); });
+  $("#doUnflipBtn").addEventListener("click", e => { e.stopPropagation(); flipWrap.classList.remove("flipped"); });
+  flipWrap.addEventListener("click", e => {
+    if (e.target.closest("button,a")) return;
+    flipWrap.classList.toggle("flipped");
+  });
+  $("#fWts").addEventListener("click", e => {
+    const b = e.target.closest("[data-fwt]");
+    if (!b || !flipItem) return;
+    weights.set(flipItem.id, b.dataset.fwt);
+    $("#fWts").querySelectorAll(".wt-chip").forEach(c => c.classList.toggle("active", c === b));
+  });
+  $("#fAdd").addEventListener("click", e => {
+    if (flipItem) addItemToBox(flipItem, weights.get(flipItem.id) || "250g", e.currentTarget);
+  });
+  $("#fOrder").addEventListener("click", () => {
+    if (flipItem) sendSingle(flipItem, weights.get(flipItem.id) || "250g");
+  });
+
+  /* Tabs & Search */
+  tabsEl.innerHTML = Object.keys(TAB_NAMES).map(k => `<button class="c-pill${k === "all" ? " active" : ""}" data-t="${k}">${TAB_NAMES[k]}</button>`).join("");
+  tabsEl.addEventListener("click", e => {
+    const b = e.target.closest(".c-pill");
+    if (!b || b.dataset.t === activeTab) return;
+    activeTab = b.dataset.t;
+    expandedId = null;
+    tabsEl.querySelectorAll(".c-pill").forEach(x => x.classList.toggle("active", x === b));
+    renderVitrine();
+  });
+
+  $("#sBtn").addEventListener("click", () => {
+    const on = sInp.classList.toggle("show");
+    if (on) sInp.focus();
+    else if (searchTerm) { sInp.value = ""; searchTerm = ""; renderVitrine(); }
+  });
+  let sTimer = 0;
+  sInp.addEventListener("input", e => {
+    clearTimeout(sTimer);
+    sTimer = setTimeout(() => { searchTerm = e.target.value.trim(); expandedId = null; renderVitrine(); }, 200);
+  });
+
+  /* Box Drawer */
+  $("#openBoxBtn").addEventListener("click", () => { boxDrawer.classList.add("open"); boxDrawer.setAttribute("aria-hidden", "false"); });
+  $("#closeBoxBtn").addEventListener("click", () => { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); });
+  boxDrawer.addEventListener("click", e => { if (e.target === boxDrawer) { boxDrawer.classList.remove("open"); boxDrawer.setAttribute("aria-hidden", "true"); } });
+  $("#bList").addEventListener("click", e => {
+    const inc = e.target.closest("[data-inc]"), dec = e.target.closest("[data-dec]");
+    if (inc) { const entry = box.get(inc.dataset.inc); if (entry) { entry.qty++; syncBox(); } }
+    if (dec) {
+      const key = dec.dataset.dec, entry = box.get(key);
+      if (entry) { entry.qty > 1 ? entry.qty-- : box.delete(key); syncBox(); }
+    }
+  });
+  $("#clearBoxBtn").addEventListener("click", () => { box.clear(); syncBox(); boxDrawer.classList.remove("open"); });
+  $("#sendBoxBtn").addEventListener("click", sendBox);
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      if (flipModal.classList.contains("open")) closeFlip();
+      else if (boxDrawer.classList.contains("open")) boxDrawer.classList.remove("open");
+      else if (vitrine.classList.contains("open")) closeCatalog();
+    }
+  });
+
+  renderVitrine();
+  syncBox();
+  await fetchDriveCatalog();
+  renderVitrine();
+
+  /* ===== VENETIAN BLINDS TRANSITION + AR CAMERA PAUSE/RESUME ===== */
+  let arRunning = true, arBusy = false;
+  const getAr = () => sceneEl.systems && sceneEl.systems["mindar-image-system"];
+  async function pauseCamera() {
+    stopRawCameraFeed();
+    if (arBusy || !arRunning) return;
+    const ar = getAr();
+    if (!ar || !ar.video) return;
+    arBusy = true;
+    try {
+      ar.stop();
+      document.querySelectorAll("video").forEach(v => { const s = v.srcObject; if (s && s.getTracks) s.getTracks().forEach(t => t.stop()); });
+      arRunning = false;
+    } catch (e) { console.warn("Could not stop AR camera:", e); }
+    arBusy = false;
+  }
+  async function resumeCamera() {
+    if (arBusy || arRunning) return;
+    const ar = getAr();
+    if (!ar) return;
+    arBusy = true;
+    try { await ar.start(); arRunning = true; } catch (e) { console.warn("Could not restart AR camera:", e); }
+    arBusy = false;
+    startRawCameraFeed();
+  }
+
+  function runBlinds(midFn) {
+    blinds.classList.remove("reveal");
+    blinds.classList.add("cover");
+    setTimeout(() => {
+      midFn();
+      blinds.classList.remove("cover");
+      blinds.classList.add("reveal");
+    }, 460);
+  }
+
+  function openCatalog() {
+    if (transitioning) return;
+    transitioning = true;
+    if (!videoEl.paused) videoEl.pause();
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    runBlinds(() => {
+      document.body.classList.add("vitrine-open");
+      vitrine.classList.add("open");
+      vitrine.setAttribute("aria-hidden", "false");
+      pauseCamera();
+    });
+    if (navigator.vibrate) navigator.vibrate(14);
+    setTimeout(() => { transitioning = false; }, 950);
+  }
+  function closeCatalog() {
+    if (transitioning || !vitrine.classList.contains("open")) return;
+    transitioning = true;
+    closeFlip();
+    boxDrawer.classList.remove("open");
+    runBlinds(() => {
+      vitrine.classList.remove("open");
+      vitrine.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("vitrine-open");
+      resumeCamera();
+    });
+    setTimeout(() => { transitioning = false; }, 950);
+  }
+  $("#openCatalogBtn").addEventListener("click", openCatalog);
+  $("#closeCatalogBtn").addEventListener("click", closeCatalog);
+
+  /* Boot Dismiss */
+  let booted = false;
+  function dismissBoot() {
+    if (booted) return;
+    booted = true;
+    boot.classList.add("done");
+    setTimeout(() => { boot.style.display = "none"; clearInterval(uiKiller); }, 700);
+  }
+  sceneEl.addEventListener("arReady", dismissBoot);
+  sceneEl.addEventListener("arError", e => { console.error("MindAR failed to start:", e); dismissBoot(); });
+  const watcher = setInterval(() => {
+    const f = document.querySelector("video.mindar-camera, video[autoplay]");
+    if (f && f.readyState >= 2 && !f.paused) { dismissBoot(); clearInterval(watcher); }
+  }, 300);
+  setTimeout(() => { clearInterval(watcher); dismissBoot(); }, 6000);
+
+  /* Target Found / Lost */
+  const showPlane = on => {
+    target.object3D.visible = on;
+    target.setAttribute("visible", String(on));
+    if (videoPlane) { videoPlane.object3D.visible = on; videoPlane.setAttribute("visible", String(on)); }
+  };
+  target.addEventListener("targetFound", async () => {
+    document.body.classList.add("found");
+    statusText.textContent = "Locked";
+    if (!loadedId) {
+      const id = await getLatestVideoId();
+      if (id) {
+        loadedId = id;
+        videoEl.src = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${API_KEY}`;
+        videoEl.load();
+      }
+    }
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+    showPlane(true);
+  });
+  target.addEventListener("targetLost", () => {
+    document.body.classList.remove("found");
+    statusText.textContent = "Scanning";
+    closeCatalog();
+    if (!videoEl.paused) videoEl.pause();
+    showPlane(false);
+    isPlaying = false;
+    toggleButton.textContent = "▶ Play Video";
+  });
+  toggleButton.addEventListener("click", async () => {
+    try {
+      if (!isPlaying) {
+        videoEl.muted = false;
+        await videoEl.play();
+        toggleButton.textContent = "⏸ Pause Video";
+        isPlaying = true;
+        showPlane(true);
+      } else {
+        videoEl.pause();
+        toggleButton.textContent = "▶ Play Video";
+        isPlaying = false;
+      }
+    } catch (err) { console.error("Playback error:", err); }
+  });
+});
+</script>
+</body>
+</html>
